@@ -1,0 +1,136 @@
+package com.sonicglass.app.ui
+
+/** All user-facing text (Vietnamese). Kept in one place so a translation can be added later. */
+object Txt {
+    const val tagline = "MUSIC, THROUGH GLASS"
+
+    // Navigation
+    const val navLibrary = "Thư viện"
+    const val navSearch = "Tìm kiếm"
+    const val navPlaylists = "Danh sách"
+    const val navSettings = "Cài đặt"
+
+    // Library sections
+    const val sectionSongs = "Bài hát"
+    const val sectionArtists = "Nghệ sĩ"
+    const val sectionAlbums = "Album"
+    const val sectionFavorites = "Yêu thích"
+    const val sectionRecents = "Gần đây"
+
+    // Generic
+    const val back = "Quay lại"
+    const val more = "Thêm tùy chọn"
+    const val cancel = "Hủy"
+    const val ok = "OK"
+    const val create = "Tạo"
+    const val save = "Lưu"
+    const val delete = "Xóa"
+    const val retry = "Thử lại"
+    const val refresh = "Quét lại thư viện"
+    const val sort = "Sắp xếp"
+    const val unknownError = "Đã xảy ra lỗi không xác định"
+    const val unknownTitle = "Không có tiêu đề"
+
+    // Permission
+    const val permissionTitle = "Cho phép truy cập nhạc"
+    const val permissionBody =
+        "Sonic Glass cần quyền đọc file âm thanh để hiển thị và phát nhạc trên máy của bạn. " +
+            "Nhạc không bao giờ rời khỏi thiết bị."
+    const val permissionGrant = "Cấp quyền"
+    const val permissionOpenSettings = "Mở cài đặt ứng dụng"
+    const val permissionHint = "Nếu nút Cấp quyền không hiện hộp thoại, hãy mở cài đặt và bật quyền Nhạc và âm thanh."
+
+    // States
+    const val loadingLibrary = "Đang quét thư viện nhạc…"
+    const val errorLibrary = "Không thể quét thư viện"
+    const val emptyLibraryTitle = "Chưa tìm thấy bài hát"
+    const val emptyLibraryBody =
+        "Hãy chép file nhạc (mp3, m4a, flac…) vào bộ nhớ máy rồi bấm quét lại."
+    const val emptyFavorites = "Bạn chưa yêu thích bài nào. Mở menu ⋮ của bài hát để thêm."
+    const val emptyRecents = "Chưa có bài nào được phát gần đây."
+    const val emptyArtists = "Chưa có nghệ sĩ nào."
+    const val emptyAlbums = "Chưa có album nào."
+    const val emptyCollection = "Danh sách này chưa có bài hát."
+
+    // Songs / menus
+    const val playAll = "Phát tất cả"
+    const val shuffleAll = "Phát ngẫu nhiên"
+    const val playNext = "Phát tiếp theo"
+    const val addToQueue = "Thêm vào hàng đợi"
+    const val addToFavorites = "Thêm vào yêu thích"
+    const val removeFromFavorites = "Bỏ yêu thích"
+    const val addToPlaylist = "Thêm vào danh sách phát"
+    const val removeFromPlaylist = "Xóa khỏi danh sách phát"
+    const val clearRecents = "Xóa lịch sử"
+    fun songCount(n: Int) = "$n bài hát"
+
+    // Sort
+    const val sortTitle = "Tên bài hát"
+    const val sortArtist = "Nghệ sĩ"
+    const val sortNewest = "Mới thêm"
+    const val sortDuration = "Thời lượng"
+
+    // Search
+    const val searchHint = "Tên bài hát, nghệ sĩ, album…"
+    const val searchPrompt = "Nhập để tìm trong thư viện của bạn."
+    const val searchNoResults = "Không có kết quả phù hợp."
+
+    // Playlists
+    const val playlistsTitle = "Danh sách phát"
+    const val playlistNew = "Danh sách mới"
+    const val playlistName = "Tên danh sách"
+    const val playlistRename = "Đổi tên"
+    const val playlistDelete = "Xóa danh sách"
+    const val playlistsEmpty = "Chưa có danh sách phát nào. Tạo danh sách đầu tiên của bạn."
+    const val choosePlaylist = "Chọn danh sách phát"
+    const val alreadyInPlaylist = "Bài hát đã có trong danh sách"
+    fun addedToPlaylist(name: String) = "Đã thêm vào \"$name\""
+    fun confirmDeletePlaylist(name: String) = "Xóa danh sách \"$name\"? Bài hát vẫn còn trên máy."
+
+    // Player
+    const val nowPlayingTitle = "Đang phát"
+    const val pageNowPlaying = "Phát"
+    const val pageQueue = "Hàng đợi"
+    const val pageLyrics = "Lời bài hát"
+    const val playerNotReady = "Trình phát chưa sẵn sàng, thử lại sau giây lát"
+    const val playerConnectFailed = "Không thể kết nối dịch vụ phát nhạc"
+    const val willPlayNext = "Sẽ phát tiếp theo"
+    const val addedToQueue = "Đã thêm vào hàng đợi"
+    const val play = "Phát"
+    const val pause = "Tạm dừng"
+    const val previous = "Bài trước"
+    const val next = "Bài kế tiếp"
+    const val shuffle = "Ngẫu nhiên"
+    const val repeat = "Lặp lại"
+    const val close = "Đóng"
+    const val queueEmpty = "Hàng đợi trống."
+    const val moveUp = "Lên"
+    const val moveDown = "Xuống"
+    const val removeFromQueue = "Xóa khỏi hàng đợi"
+
+    // Lyrics
+    const val lyricsNoneTitle = "Chưa có lời bài hát"
+    const val lyricsNoneBody =
+        "Sonic Glass không tự tạo lời bài hát. Hãy thêm file lời (.lrc có đồng bộ thời gian, hoặc .txt) " +
+            "cho bài này. File .lrc cùng tên đặt cạnh file nhạc cũng được dùng nếu Android cho phép đọc."
+    const val lyricsAdd = "Thêm file lời"
+    const val lyricsAdded = "Đã thêm lời bài hát"
+    const val lyricsInvalid = "Không đọc được file lời này"
+    const val lyricsRemove = "Gỡ lời đã thêm"
+    const val lyricsPlainNote = "Lời không có mốc thời gian nên không tự cuộn theo nhạc."
+
+    // Settings
+    const val settingsTitle = "Cài đặt"
+    const val settingsSortSection = "Sắp xếp thư viện"
+    const val settingsLibrarySection = "Thư viện"
+    const val settingsNotifSection = "Thông báo phát nhạc"
+    const val notifOn = "Đang bật"
+    const val notifOff = "Đang tắt. Thông báo và điều khiển màn hình khóa có thể không hiện."
+    const val notifOpenSettings = "Mở cài đặt thông báo"
+    const val settingsAboutSection = "Giới thiệu"
+    const val aboutBody =
+        "Sonic Glass phát nhạc có sẵn trên máy của bạn và hoạt động hoàn toàn ngoại tuyến. " +
+            "Ứng dụng không có quyền truy cập Internet và không thu thập dữ liệu."
+    fun version(v: String) = "Phiên bản $v"
+    fun scannedCount(n: Int) = "Đã tìm thấy $n bài hát trên máy"
+}

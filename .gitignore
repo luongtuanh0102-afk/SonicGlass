@@ -1,0 +1,18 @@
+*.iml
+.gradle/
+/local.properties
+/.idea/
+.DS_Store
+/build/
+/app/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+
+# SECRETS - never commit
+*.jks
+*.keystore
+*.p12
+keystore*.b64
+*.b64
+keystore.properties
