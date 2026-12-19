@@ -87,6 +87,36 @@ object Txt {
     fun addedToPlaylist(name: String) = "Đã thêm vào \"$name\""
     fun confirmDeletePlaylist(name: String) = "Xóa danh sách \"$name\"? Bài hát vẫn còn trên máy."
 
+    // Online
+    const val navDiscover = "Khám phá"
+    const val discoverTitle = "Khám phá"
+    const val discoverSubtitle = "Nhạc online hợp pháp từ Jamendo và Audius"
+    const val noNetwork = "Không có kết nối mạng"
+    fun netFailed(detail: String) = "Lỗi mạng: $detail"
+    const val jamendoNeedsId =
+        "Jamendo cần Client ID miễn phí. Vào Cài đặt để nhập (có hướng dẫn)."
+    const val playbackError = "Không phát được bài này. Kiểm tra mạng hoặc thử bài khác."
+    const val discoverEmpty = "Không có bài nào cho mục này."
+    const val onlineResultsTitle = "Trực tuyến"
+    const val localResultsTitle = "Trên máy"
+    const val searchOnlineHint = "Gõ ít nhất 2 ký tự để tìm cả nhạc online."
+    const val settingsOnlineSection = "Nhạc trực tuyến"
+    const val jamendoLabel = "Jamendo Client ID"
+    const val audiusLabel = "Audius API key (không bắt buộc)"
+    const val jamendoHelp =
+        "Đăng ký miễn phí tại devportal.jamendo.com, tạo một ứng dụng và sao chép Client ID vào đây. " +
+            "Audius dùng được ngay không cần khóa; khóa chỉ giúp tăng giới hạn."
+    const val saved = "Đã lưu"
+    const val attributionJamendo = "Nhạc từ Jamendo. Mỗi bài có giấy phép Creative Commons riêng."
+    const val attributionAudius = "Nhạc từ Audius. Hãy ủng hộ nghệ sĩ."
+    const val openLicense = "Xem giấy phép"
+    const val openSource = "Mở trang bài hát"
+    const val sourceOnline = "Trực tuyến"
+    const val retryOnline = "Thử lại"
+    const val loadingOnline = "Đang tải nhạc online…"
+    const val errorOnline = "Không tải được nhạc online"
+    const val buffering = "Đang tải…"
+
     // Player
     const val nowPlayingTitle = "Đang phát"
     const val pageNowPlaying = "Phát"
@@ -129,8 +159,8 @@ object Txt {
     const val notifOpenSettings = "Mở cài đặt thông báo"
     const val settingsAboutSection = "Giới thiệu"
     const val aboutBody =
-        "Sonic Glass phát nhạc có sẵn trên máy của bạn và hoạt động hoàn toàn ngoại tuyến. " +
-            "Ứng dụng không có quyền truy cập Internet và không thu thập dữ liệu."
+        "Sonic Glass phát nhạc có sẵn trên máy bạn và nhạc online hợp pháp từ Jamendo và Audius. " +
+            "Ứng dụng không có tài khoản, không quảng cáo và không thu thập dữ liệu cá nhân."
     fun version(v: String) = "Phiên bản $v"
     fun scannedCount(n: Int) = "Đã tìm thấy $n bài hát trên máy"
 }

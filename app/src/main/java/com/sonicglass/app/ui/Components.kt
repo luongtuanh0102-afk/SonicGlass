@@ -77,11 +77,14 @@ object ArtworkLoader {
     private val cache = LruCache<String, Bitmap>(64)
 
     suspend fun load(context: Context, song: Song, px: Int): Bitmap? = withContext(Dispatchers.IO) {
-        val key = "${song.id}:$px"
+        val remoteUrl = song.artworkUrl
+        val key = if (remoteUrl != null) remoteUrl else "${song.key}:$px"
         val hit = cache.get(key)
         if (hit != null) return@withContext hit
         val bitmap = runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            if (remoteUrl != null) {
+                downloadBitmap(remoteUrl)
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 context.contentResolver.loadThumbnail(song.uri, Size(px, px), null)
             } else {
                 legacyAlbumArt(context, song)
@@ -89,6 +92,19 @@ object ArtworkLoader {
         }.getOrNull()
         if (bitmap != null) cache.put(key, bitmap)
         bitmap
+    }
+
+    private fun downloadBitmap(url: String): Bitmap? {
+        val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+        try {
+            conn.connectTimeout = 10_000
+            conn.readTimeout = 10_000
+            conn.setRequestProperty("User-Agent", "SonicGlass/1.0 (Android)")
+            if (conn.responseCode !in 200..299) return null
+            return conn.inputStream.use { BitmapFactory.decodeStream(it) }
+        } finally {
+            conn.disconnect()
+        }
     }
 
     private fun legacyAlbumArt(context: Context, song: Song): Bitmap? {
@@ -103,7 +119,7 @@ object ArtworkLoader {
 fun Artwork(song: Song?, size: Dp, modifier: Modifier = Modifier, corner: Dp = 12.dp) {
     val context = LocalContext.current
     val px = with(LocalDensity.current) { size.roundToPx() }.coerceAtLeast(32)
-    val bitmap by produceState<ImageBitmap?>(initialValue = null, song?.id, px) {
+    val bitmap by produceState<ImageBitmap?>(initialValue = null, song?.key, px) {
         value = if (song == null) null else ArtworkLoader.load(context, song, px)?.asImageBitmap()
     }
     Box(
@@ -135,8 +151,8 @@ fun SongRow(
     modifier: Modifier = Modifier,
     extraMenu: List<Pair<String, () -> Unit>> = emptyList(),
 ) {
-    val isCurrent = vm.currentSongId == song.id
-    val isFavorite = song.id in vm.favorites
+    val isCurrent = vm.currentKey == song.key
+    val isFavorite = song.key in vm.favorites
     var menuOpen by remember { mutableStateOf(false) }
 
     Row(
@@ -158,7 +174,8 @@ fun SongRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                song.artist + (if (song.durationMs > 0) "  •  " + formatTime(song.durationMs) else ""),
+                song.artist + (if (song.durationMs > 0) "  •  " + formatTime(song.durationMs) else "") +
+                    (if (song.isRemote) "  •  " + song.source.label else ""),
                 color = Muted,
                 fontSize = 12.sp,
                 maxLines = 1,
@@ -183,7 +200,7 @@ fun SongRow(
                 )
                 DropdownMenuItem(
                     text = { Text(if (isFavorite) Txt.removeFromFavorites else Txt.addToFavorites) },
-                    onClick = { menuOpen = false; vm.toggleFavorite(song.id) },
+                    onClick = { menuOpen = false; vm.toggleFavorite(song) },
                 )
                 DropdownMenuItem(
                     text = { Text(Txt.addToPlaylist) },
@@ -326,7 +343,7 @@ fun PlaylistPickerDialog(song: Song, vm: MainViewModel, onDismiss: () -> Unit) {
             initial = "",
             confirmLabel = Txt.create,
             onConfirm = { name ->
-                vm.createPlaylist(name, song.id)
+                vm.createPlaylist(name, song)
                 onDismiss()
             },
             onDismiss = { creating = false },
@@ -345,7 +362,7 @@ fun PlaylistPickerDialog(song: Song, vm: MainViewModel, onDismiss: () -> Unit) {
                         color = Color.White,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { vm.addToPlaylist(p.id, song.id); onDismiss() }
+                            .clickable { vm.addToPlaylist(p.id, song); onDismiss() }
                             .padding(vertical = 14.dp),
                     )
                 }
@@ -354,4 +371,42 @@ fun PlaylistPickerDialog(song: Song, vm: MainViewModel, onDismiss: () -> Unit) {
         confirmButton = { TextButton(onClick = { creating = true }) { Text(Txt.playlistNew, color = Emerald) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(Txt.cancel, color = Mint) } },
     )
+}
+
+
+// ---------------------------------------------------------------------------
+// Shared small pieces
+// ---------------------------------------------------------------------------
+
+@Composable
+fun SonicChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    androidx.compose.material3.FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(label) },
+        colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+            containerColor = Color.Transparent,
+            labelColor = Color.LightGray,
+            selectedContainerColor = Emerald.copy(alpha = 0.22f),
+            selectedLabelColor = Mint,
+        ),
+    )
+}
+
+@Composable
+fun SectionHeader(text: String) {
+    Text(
+        text.uppercase(),
+        color = Mint,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 1.2.sp,
+        modifier = Modifier.padding(top = 10.dp, bottom = 4.dp, start = 4.dp),
+    )
+}
+
+fun openUrl(context: Context, url: String) {
+    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(url))
+        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { context.startActivity(intent) }
 }

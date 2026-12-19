@@ -56,7 +56,7 @@ object MediaStoreScanner {
                 val album = c.getString(iAlbum).cleanOr(UNKNOWN_ALBUM)
                 result.add(
                     Song(
-                        id = id,
+                        key = localKey(id),
                         title = c.getString(iTitle).cleanOr("Không có tiêu đề"),
                         artist = artist,
                         album = album,

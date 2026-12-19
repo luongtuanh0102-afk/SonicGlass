@@ -203,11 +203,25 @@ private fun PlayerPage(vm: MainViewModel, song: Song?, onPickPlaylist: (Song) ->
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    song?.artist ?: "",
+                    (song?.artist ?: "") + (if (vm.isBuffering) "  •  " + Txt.buffering else ""),
                     color = Mint,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (song != null && song.isRemote) {
+                    val context = androidx.compose.ui.platform.LocalContext.current
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(song.source.label, color = Muted, fontSize = 12.sp)
+                        val license = song.licenseUrl
+                        val share = song.shareUrl
+                        if (license != null) {
+                            TextButton(onClick = { openUrl(context, license) }) { Text(Txt.openLicense, color = Emerald, fontSize = 12.sp) }
+                        }
+                        if (share != null) {
+                            TextButton(onClick = { openUrl(context, share) }) { Text(Txt.openSource, color = Emerald, fontSize = 12.sp) }
+                        }
+                    }
+                }
             }
 
             Column(Modifier.fillMaxWidth()) {
@@ -263,10 +277,10 @@ private fun PlayerPage(vm: MainViewModel, song: Song?, onPickPlaylist: (Song) ->
                 }
             }
 
-            if (song != null && song.id >= 0) {
-                val isFavorite = song.id in vm.favorites
+            if (song != null) {
+                val isFavorite = song.key in vm.favorites
                 Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                    IconButton(onClick = { vm.toggleFavorite(song.id) }) {
+                    IconButton(onClick = { vm.toggleFavorite(song) }) {
                         Icon(
                             if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                             contentDescription = if (isFavorite) Txt.removeFromFavorites else Txt.addToFavorites,

@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Search
@@ -49,15 +50,16 @@ import com.sonicglass.app.MainViewModel
 import com.sonicglass.app.data.Song
 import com.sonicglass.app.data.groupAlbums
 
-private const val TAB_LIBRARY = 0
-private const val TAB_SEARCH = 1
-private const val TAB_PLAYLISTS = 2
-private const val TAB_SETTINGS = 3
+private const val TAB_DISCOVER = 0
+private const val TAB_LIBRARY = 1
+private const val TAB_SEARCH = 2
+private const val TAB_PLAYLISTS = 3
+private const val TAB_SETTINGS = 4
 
 @Composable
 fun SonicRoot(vm: MainViewModel) {
     val context = LocalContext.current
-    var tab by rememberSaveable { mutableIntStateOf(TAB_LIBRARY) }
+    var tab by rememberSaveable { mutableIntStateOf(TAB_DISCOVER) }
     // Detail route: "artist:<name>", "album:<id>:<title>", "playlist:<id>" or null.
     var detail by rememberSaveable { mutableStateOf<String?>(null) }
     var nowPlayingOpen by rememberSaveable { mutableStateOf(false) }
@@ -103,6 +105,7 @@ fun SonicRoot(vm: MainViewModel) {
                         } else {
                             Crossfade(targetState = tab, label = "tabs") { current ->
                                 when (current) {
+                                    TAB_DISCOVER -> DiscoverScreen(vm, onPickPlaylist = { pickerSong = it }, onOpenSettings = { tab = TAB_SETTINGS })
                                     TAB_LIBRARY -> LibraryScreen(vm, onOpenDetail = { detail = it }, onPickPlaylist = { pickerSong = it })
                                     TAB_SEARCH -> SearchScreen(vm, onPickPlaylist = { pickerSong = it })
                                     TAB_PLAYLISTS -> PlaylistsScreen(vm, onOpen = { detail = "playlist:$it" })
@@ -183,6 +186,7 @@ private fun DetailRouter(vm: MainViewModel, route: String, onBack: () -> Unit, o
 @Composable
 private fun BottomBar(selected: Int, onSelect: (Int) -> Unit) {
     val items: List<Triple<Int, ImageVector, String>> = listOf(
+        Triple(TAB_DISCOVER, Icons.Default.Explore, Txt.navDiscover),
         Triple(TAB_LIBRARY, Icons.Default.LibraryMusic, Txt.navLibrary),
         Triple(TAB_SEARCH, Icons.Default.Search, Txt.navSearch),
         Triple(TAB_PLAYLISTS, Icons.Default.PlaylistPlay, Txt.navPlaylists),
@@ -195,7 +199,7 @@ private fun BottomBar(selected: Int, onSelect: (Int) -> Unit) {
         items.forEach { (index, icon, label) ->
             val tint by animateColorAsState(if (selected == index) Emerald else Muted, label = "navtint")
             Column(
-                Modifier.clickable { onSelect(index) }.padding(horizontal = 14.dp, vertical = 6.dp),
+                Modifier.clickable { onSelect(index) }.padding(horizontal = 8.dp, vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Icon(icon, contentDescription = label, tint = tint)

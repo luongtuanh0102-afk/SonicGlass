@@ -71,14 +71,14 @@ object LrcParser {
 object LyricsRepository {
     private const val MAX_BYTES = 1_000_000
 
-    private fun importedFile(context: Context, songId: Long): File {
+    private fun importedFile(context: Context, songKey: String): File {
         val dir = File(context.filesDir, "lyrics")
         dir.mkdirs()
-        return File(dir, "$songId.lrc")
+        return File(dir, songKey.replace(Regex("[^A-Za-z0-9_-]"), "_") + ".lrc")
     }
 
     fun load(context: Context, song: Song): LyricsResult? {
-        val imported = importedFile(context, song.id)
+        val imported = importedFile(context, song.key)
         if (imported.isFile) {
             runCatching { LrcParser.parse(imported.readText(Charsets.UTF_8)) }.getOrNull()
                 ?.let { return LyricsResult(it, userImported = true) }
@@ -111,10 +111,10 @@ object LyricsRepository {
             }
         }.getOrNull() ?: return false
         if (LrcParser.parse(text) == null) return false
-        return runCatching { importedFile(context, song.id).writeText(text, Charsets.UTF_8) }.isSuccess
+        return runCatching { importedFile(context, song.key).writeText(text, Charsets.UTF_8) }.isSuccess
     }
 
     fun removeImported(context: Context, song: Song) {
-        importedFile(context, song.id).delete()
+        importedFile(context, song.key).delete()
     }
 }

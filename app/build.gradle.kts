@@ -26,6 +26,9 @@ android {
         targetSdk = 35
         versionCode = appVersionCode
         versionName = appVersionName
+        // Optional build-time default for the free Jamendo Client ID (public identifier, not a secret).
+        val jamendoId = (System.getenv("JAMENDO_CLIENT_ID") ?: "").replace(Regex("[^A-Za-z0-9_-]"), "")
+        buildConfigField("String", "JAMENDO_CLIENT_ID", "\"$jamendoId\"")
     }
 
     signingConfigs {
@@ -47,7 +50,10 @@ android {
         }
     }
 
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

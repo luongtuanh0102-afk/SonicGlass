@@ -4,6 +4,7 @@ import com.sonicglass.app.data.Song
 import com.sonicglass.app.data.SortOrder
 import com.sonicglass.app.data.filterSongs
 import com.sonicglass.app.data.formatTime
+import com.sonicglass.app.data.localKey
 import com.sonicglass.app.data.groupAlbums
 import com.sonicglass.app.data.groupArtists
 import com.sonicglass.app.data.sortSongs
@@ -22,7 +23,7 @@ class LibraryModelsTest {
         track: Int = 0,
         duration: Long = 180_000,
         added: Long = 0,
-    ) = Song(id, title, artist, album, albumId, track, duration, added, "content://x/$id", null)
+    ) = Song(localKey(id), title, artist, album, albumId, track, duration, added, "content://x/$id", null)
 
     @Test
     fun sortByTitleIsCaseInsensitive() {
@@ -33,13 +34,13 @@ class LibraryModelsTest {
     @Test
     fun sortByNewestPutsLatestFirst() {
         val sorted = sortSongs(listOf(song(1, "a", added = 10), song(2, "b", added = 30), song(3, "c", added = 20)), SortOrder.NEWEST)
-        assertEquals(listOf(2L, 3L, 1L), sorted.map { it.id })
+        assertEquals(listOf(localKey(2), localKey(3), localKey(1)), sorted.map { it.key })
     }
 
     @Test
     fun sortByDurationPutsLongestFirst() {
         val sorted = sortSongs(listOf(song(1, "a", duration = 100), song(2, "b", duration = 300)), SortOrder.DURATION)
-        assertEquals(2L, sorted.first().id)
+        assertEquals(localKey(2), sorted.first().key)
     }
 
     @Test
@@ -48,14 +49,14 @@ class LibraryModelsTest {
             listOf(song(1, "z", artist = "B"), song(2, "y", artist = "A"), song(3, "x", artist = "A")),
             SortOrder.ARTIST,
         )
-        assertEquals(listOf(3L, 2L, 1L), sorted.map { it.id })
+        assertEquals(listOf(localKey(3), localKey(2), localKey(1)), sorted.map { it.key })
     }
 
     @Test
     fun filterMatchesTitleArtistAlbumIgnoringCase() {
         val all = listOf(song(1, "Hello", artist = "Adele"), song(2, "Other", album = "HELLO World"), song(3, "No"))
-        assertEquals(setOf(1L, 2L), filterSongs(all, "hello").map { it.id }.toSet())
-        assertEquals(listOf(1L), filterSongs(all, "  adele ").map { it.id })
+        assertEquals(setOf(localKey(1), localKey(2)), filterSongs(all, "hello").map { it.key }.toSet())
+        assertEquals(listOf(localKey(1)), filterSongs(all, "  adele ").map { it.key })
     }
 
     @Test
@@ -76,7 +77,15 @@ class LibraryModelsTest {
             listOf(song(1, "c", track = 3), song(2, "a", track = 1), song(3, "b", track = 1002))
         )
         assertEquals(1, albums.size)
-        assertEquals(listOf(2L, 3L, 1L), albums.first().songs.map { it.id })
+        assertEquals(listOf(localKey(2), localKey(3), localKey(1)), albums.first().songs.map { it.key })
+    }
+
+    @Test
+    fun localKeyRoundTripsAndRemoteKeysAreRemote() {
+        assertEquals(42L, song(42, "x").localId)
+        val remote = song(1, "r").copy(key = "jamendo:9", source = com.sonicglass.app.data.Source.JAMENDO)
+        assertTrue(remote.isRemote)
+        assertEquals(-1L, remote.localId)
     }
 
     @Test

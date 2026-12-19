@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.app.NotificationManagerCompat
@@ -25,14 +26,22 @@ import com.sonicglass.app.data.MediaStoreScanner
 import com.sonicglass.app.data.Playlist
 import com.sonicglass.app.data.Song
 import com.sonicglass.app.data.SortOrder
+import com.sonicglass.app.data.Source
 import com.sonicglass.app.lyrics.Lyrics
 import com.sonicglass.app.lyrics.LyricsRepository
+import com.sonicglass.app.online.AudiusApi
+import com.sonicglass.app.online.GENRES
+import com.sonicglass.app.online.JamendoApi
 import com.sonicglass.app.ui.Txt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.IOException
+import java.net.UnknownHostException
 
 sealed interface LoadState {
     data object NeedsPermission : LoadState
@@ -41,27 +50,54 @@ sealed interface LoadState {
     data class Error(val message: String) : LoadState
 }
 
+/** State of an online request (Discover, online search). */
+sealed interface NetState {
+    data object Idle : NetState
+    data object Loading : NetState
+    data object Ready : NetState
+    data class Error(val message: String) : NetState
+}
+
+enum class DiscoverSource(val label: String) {
+    ALL("Tất cả"),
+    JAMENDO("Jamendo"),
+    AUDIUS("Audius"),
+}
+
 class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val store = LibraryStore(app)
 
-    // ---------------- Library state ----------------
+    // ---------------- Local library state ----------------
     var loadState by mutableStateOf<LoadState>(LoadState.Loading); private set
     var permissionGranted by mutableStateOf(hasAudioPermission()); private set
     var notificationsEnabled by mutableStateOf(true); private set
     var songs by mutableStateOf<List<Song>>(emptyList()); private set
-    var songsById by mutableStateOf<Map<Long, Song>>(emptyMap()); private set
+    var songsByKey by mutableStateOf<Map<String, Song>>(emptyMap()); private set
+    var remoteCache by mutableStateOf(store.remoteSongs().associateBy { it.key }); private set
     var favorites by mutableStateOf(store.favorites()); private set
     var recents by mutableStateOf(store.recents()); private set
     var playlists by mutableStateOf(store.playlists()); private set
     var sortOrder by mutableStateOf(store.sortOrder()); private set
     var toast by mutableStateOf<String?>(null); private set
 
+    // ---------------- Online state ----------------
+    var jamendoClientId by mutableStateOf(store.jamendoClientId()); private set
+    var audiusApiKey by mutableStateOf(store.audiusApiKey()); private set
+    var discoverSource by mutableStateOf(DiscoverSource.ALL); private set
+    var discoverGenre by mutableIntStateOf(0); private set
+    var discoverTracks by mutableStateOf<List<Song>>(emptyList()); private set
+    var discoverState by mutableStateOf<NetState>(NetState.Idle); private set
+    var discoverNotes by mutableStateOf<List<String>>(emptyList()); private set
+    var onlineResults by mutableStateOf<List<Song>>(emptyList()); private set
+    var onlineSearchState by mutableStateOf<NetState>(NetState.Idle); private set
+
     // ---------------- Player state ----------------
     var connected by mutableStateOf(false); private set
     var nowPlaying by mutableStateOf<Song?>(null); private set
-    var currentSongId by mutableStateOf<Long?>(null); private set
+    var currentKey by mutableStateOf<String?>(null); private set
     var isPlaying by mutableStateOf(false); private set
+    var isBuffering by mutableStateOf(false); private set
     var positionMs by mutableStateOf(0L)
     var durationMs by mutableStateOf(0L); private set
     var shuffle by mutableStateOf(store.shuffle()); private set
@@ -76,6 +112,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var controller: MediaController? = null
     private var scanJob: Job? = null
+    private var discoverJob: Job? = null
+    private var searchJob: Job? = null
     private var lastScanAt = 0L
 
     private val playerListener = object : Player.Listener {
@@ -89,7 +127,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-            mediaItem?.mediaId?.toLongOrNull()?.let { recordRecent(it) }
+            if (mediaItem != null && mediaItem.mediaId.isNotEmpty()) recordRecent(songFromItem(mediaItem))
+        }
+
+        override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+            toast = Txt.playbackError
         }
     }
 
@@ -98,6 +140,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         connectController()
         startPositionTicker()
         if (permissionGranted) refreshLibrary() else loadState = LoadState.NeedsPermission
+        loadDiscover()
     }
 
     // =====================================================================
@@ -144,7 +187,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // =====================================================================
-    // Library
+    // Local library
     // =====================================================================
 
     fun refreshLibrary() {
@@ -158,7 +201,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val found = withContext(Dispatchers.IO) { MediaStoreScanner.scan(getApplication()) }
                 songs = found
-                songsById = found.associateBy { it.id }
+                songsByKey = found.associateBy { it.key }
                 lastScanAt = System.currentTimeMillis()
                 loadState = LoadState.Ready
                 syncPlayerState(rebuildQueue = true)
@@ -168,7 +211,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun songById(id: Long): Song? = songsById[id]
+    /** Looks a song up among local files and cached online tracks (favorites, recents, playlists). */
+    fun songByKey(key: String): Song? = songsByKey[key] ?: remoteCache[key]
 
     fun changeSortOrder(order: SortOrder) {
         sortOrder = order
@@ -183,28 +227,53 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // Favorites / recents / playlists
     // =====================================================================
 
-    fun toggleFavorite(songId: Long) {
-        favorites = if (songId in favorites) favorites - songId else favorites + songId
-        store.saveFavorites(favorites)
+    /** Online tracks are remembered with their metadata so they can be shown again later. */
+    private fun rememberRemote(song: Song) {
+        if (!song.isRemote || remoteCache.containsKey(song.key)) return
+        remoteCache = remoteCache + (song.key to song)
+        persistRemoteCache()
     }
 
-    private fun recordRecent(songId: Long) {
-        recents = (listOf(songId) + recents.filter { it != songId }).take(MAX_RECENTS)
+    private fun persistRemoteCache() {
+        val referenced = HashSet<String>().apply {
+            addAll(favorites); addAll(recents); playlists.forEach { addAll(it.songKeys) }
+        }
+        val kept = remoteCache.filterKeys { it in referenced }
+        remoteCache = kept
+        store.saveRemoteSongs(kept.values)
+    }
+
+    fun toggleFavorite(song: Song) {
+        favorites = if (song.key in favorites) favorites - song.key else favorites + song.key
+        store.saveFavorites(favorites)
+        rememberRemote(song)
+        persistRemoteCache()
+    }
+
+    private fun recordRecent(song: Song) {
+        recents = (listOf(song.key) + recents.filter { it != song.key }).take(MAX_RECENTS)
         store.saveRecents(recents)
+        rememberRemote(song)
+        persistRemoteCache()
     }
 
     fun clearRecents() {
         recents = emptyList()
         store.saveRecents(recents)
+        persistRemoteCache()
     }
 
-    fun createPlaylist(name: String, firstSongId: Long? = null): Long? {
+    fun createPlaylist(name: String, first: Song? = null): Long? {
         val clean = name.trim()
         if (clean.isEmpty()) return null
         val id = System.currentTimeMillis()
-        playlists = playlists + Playlist(id, clean, listOfNotNull(firstSongId))
+        playlists = playlists + Playlist(id, clean, listOfNotNull(first?.key))
         store.savePlaylists(playlists)
-        if (firstSongId != null) toast = Txt.addedToPlaylist(clean)
+        if (first != null) {
+            rememberRemote(first)
+            persistRemoteCache()
+            toast = Txt.addedToPlaylist(clean)
+        }
         return id
     }
 
@@ -218,27 +287,171 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun deletePlaylist(id: Long) {
         playlists = playlists.filter { it.id != id }
         store.savePlaylists(playlists)
+        persistRemoteCache()
     }
 
-    fun addToPlaylist(playlistId: Long, songId: Long) {
+    fun addToPlaylist(playlistId: Long, song: Song) {
         val target = playlists.firstOrNull { it.id == playlistId } ?: return
-        if (songId in target.songIds) {
+        if (song.key in target.songKeys) {
             toast = Txt.alreadyInPlaylist
             return
         }
-        playlists = playlists.map { if (it.id == playlistId) it.copy(songIds = it.songIds + songId) else it }
+        playlists = playlists.map { if (it.id == playlistId) it.copy(songKeys = it.songKeys + song.key) else it }
         store.savePlaylists(playlists)
+        rememberRemote(song)
+        persistRemoteCache()
         toast = Txt.addedToPlaylist(target.name)
     }
 
-    fun removeFromPlaylist(playlistId: Long, songId: Long) {
+    fun removeFromPlaylist(playlistId: Long, songKey: String) {
         playlists = playlists.map {
-            if (it.id == playlistId) it.copy(songIds = it.songIds.filter { id -> id != songId }) else it
+            if (it.id == playlistId) it.copy(songKeys = it.songKeys.filter { k -> k != songKey }) else it
         }
         store.savePlaylists(playlists)
+        persistRemoteCache()
     }
 
-    fun playlistSongs(playlist: Playlist): List<Song> = playlist.songIds.mapNotNull { songsById[it] }
+    fun playlistSongs(playlist: Playlist): List<Song> = playlist.songKeys.mapNotNull { songByKey(it) }
+
+    // =====================================================================
+    // Online: settings, Discover, search
+    // =====================================================================
+
+    private fun effectiveJamendoId(): String = jamendoClientId.ifBlank { BuildConfig.JAMENDO_CLIENT_ID }
+
+    val jamendoConfigured: Boolean get() = effectiveJamendoId().isNotBlank()
+
+    fun saveJamendoClientId(value: String) {
+        store.saveJamendoClientId(value)
+        jamendoClientId = value.trim()
+        toast = Txt.saved
+        loadDiscover()
+    }
+
+    fun saveAudiusApiKey(value: String) {
+        store.saveAudiusApiKey(value)
+        audiusApiKey = value.trim()
+        loadDiscover()
+    }
+
+    fun selectDiscoverSource(source: DiscoverSource) {
+        if (source == discoverSource) return
+        discoverSource = source
+        loadDiscover()
+    }
+
+    fun selectDiscoverGenre(index: Int) {
+        if (index == discoverGenre) return
+        discoverGenre = index
+        loadDiscover()
+    }
+
+    private fun netMessage(e: Throwable): String = when (e) {
+        is UnknownHostException -> Txt.noNetwork
+        is IOException -> e.message?.let { Txt.netFailed(it) } ?: Txt.noNetwork
+        else -> e.message ?: Txt.unknownError
+    }
+
+    private suspend fun fetchBoth(
+        wantJamendo: Boolean,
+        wantAudius: Boolean,
+        jamendo: () -> List<Song>,
+        audius: () -> List<Song>,
+    ): Triple<List<Song>, List<String>, Boolean> = coroutineScope {
+        val notes: MutableList<String> = java.util.Collections.synchronizedList(ArrayList<String>())
+        var anyAttempt = false
+        var jamendoResult: List<Song> = emptyList()
+        var audiusResult: List<Song> = emptyList()
+        val jobs = ArrayList<kotlinx.coroutines.Deferred<Unit>>()
+        if (wantJamendo) {
+            if (!jamendoConfigured) {
+                notes.add(Txt.jamendoNeedsId)
+            } else {
+                anyAttempt = true
+                jobs.add(async(Dispatchers.IO) {
+                    try {
+                        jamendoResult = jamendo()
+                    } catch (e: Exception) {
+                        notes.add("Jamendo: " + netMessage(e))
+                    }
+                    Unit
+                })
+            }
+        }
+        if (wantAudius) {
+            anyAttempt = true
+            jobs.add(async(Dispatchers.IO) {
+                try {
+                    audiusResult = audius()
+                } catch (e: Exception) {
+                    notes.add("Audius: " + netMessage(e))
+                }
+                Unit
+            })
+        }
+        jobs.forEach { it.await() }
+        // Interleave so both sources are visible at the top.
+        val merged = ArrayList<Song>()
+        val max = maxOf(jamendoResult.size, audiusResult.size)
+        for (i in 0 until max) {
+            jamendoResult.getOrNull(i)?.let { merged.add(it) }
+            audiusResult.getOrNull(i)?.let { merged.add(it) }
+        }
+        Triple(merged.distinctBy { it.key }, notes.toList(), anyAttempt)
+    }
+
+    fun loadDiscover() {
+        discoverJob?.cancel()
+        discoverState = NetState.Loading
+        val genre = GENRES[discoverGenre]
+        val source = discoverSource
+        val clientId = effectiveJamendoId()
+        val apiKey = audiusApiKey
+        discoverJob = viewModelScope.launch {
+            val (tracks, notes, attempted) = fetchBoth(
+                wantJamendo = source != DiscoverSource.AUDIUS,
+                wantAudius = source != DiscoverSource.JAMENDO,
+                jamendo = { JamendoApi.trending(clientId, genre.jamendoTag) },
+                audius = { AudiusApi.trending(apiKey, genre.audiusGenre) },
+            )
+            discoverTracks = tracks
+            discoverNotes = notes
+            discoverState = when {
+                tracks.isNotEmpty() -> NetState.Ready
+                !attempted -> NetState.Error(Txt.jamendoNeedsId)
+                notes.isNotEmpty() -> NetState.Error(notes.joinToString("\n"))
+                else -> NetState.Ready
+            }
+        }
+    }
+
+    fun searchOnline(query: String) {
+        searchJob?.cancel()
+        val q = query.trim()
+        if (q.length < 2) {
+            onlineResults = emptyList()
+            onlineSearchState = NetState.Idle
+            return
+        }
+        onlineSearchState = NetState.Loading
+        val clientId = effectiveJamendoId()
+        val apiKey = audiusApiKey
+        searchJob = viewModelScope.launch {
+            val (tracks, notes, attempted) = fetchBoth(
+                wantJamendo = true,
+                wantAudius = true,
+                jamendo = { JamendoApi.search(clientId, q) },
+                audius = { AudiusApi.search(apiKey, q) },
+            )
+            onlineResults = tracks
+            onlineSearchState = when {
+                tracks.isNotEmpty() -> NetState.Ready
+                !attempted -> NetState.Error(Txt.jamendoNeedsId)
+                notes.isNotEmpty() -> NetState.Error(notes.joinToString("\n"))
+                else -> NetState.Ready
+            }
+        }
+    }
 
     // =====================================================================
     // Playback
@@ -281,9 +494,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun toMediaItem(song: Song): MediaItem {
-        val art = if (song.albumId > 0) Uri.parse("content://media/external/audio/albumart/${song.albumId}") else null
+        val art: Uri? = when {
+            song.artworkUrl != null -> Uri.parse(song.artworkUrl)
+            song.albumId > 0 -> Uri.parse("content://media/external/audio/albumart/${song.albumId}")
+            else -> null
+        }
         return MediaItem.Builder()
-            .setMediaId(song.id.toString())
+            .setMediaId(song.key)
             .setUri(song.uri)
             .setMediaMetadata(
                 MediaMetadata.Builder()
@@ -297,9 +514,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun songFromItem(item: MediaItem): Song {
-        val id = item.mediaId.toLongOrNull() ?: -1L
-        return songsById[id] ?: Song(
-            id = id,
+        songByKey(item.mediaId)?.let { return it }
+        val key = item.mediaId
+        val source = when {
+            key.startsWith("jamendo:") -> Source.JAMENDO
+            key.startsWith("audius:") -> Source.AUDIUS
+            else -> Source.LOCAL
+        }
+        val artwork = item.mediaMetadata.artworkUri?.toString()
+        return Song(
+            key = key,
             title = item.mediaMetadata.title?.toString() ?: Txt.unknownTitle,
             artist = item.mediaMetadata.artist?.toString() ?: MediaStoreScanner.UNKNOWN_ARTIST,
             album = item.mediaMetadata.albumTitle?.toString() ?: MediaStoreScanner.UNKNOWN_ALBUM,
@@ -309,12 +533,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             dateAddedSec = 0L,
             uriString = item.localConfiguration?.uri?.toString() ?: "",
             path = null,
+            source = source,
+            artworkUrl = if (source != Source.LOCAL && artwork != null && artwork.startsWith("http")) artwork else null,
         )
     }
 
     private fun syncPlayerState(rebuildQueue: Boolean) {
         val c = controller ?: return
         isPlaying = c.isPlaying
+        isBuffering = c.playbackState == Player.STATE_BUFFERING
         shuffle = c.shuffleModeEnabled
         repeatMode = c.repeatMode
         positionMs = c.currentPosition.coerceAtLeast(0L)
@@ -322,11 +549,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         durationMs = if (d == C.TIME_UNSET) 0L else d.coerceAtLeast(0L)
 
         val item = c.currentMediaItem
-        val newId = item?.mediaId?.toLongOrNull()
+        val newKey = item?.mediaId?.takeIf { it.isNotEmpty() }
         nowPlaying = item?.let { songFromItem(it) }
         currentIndex = if (item == null) -1 else c.currentMediaItemIndex
-        if (newId != currentSongId) {
-            currentSongId = newId
+        if (newKey != currentKey) {
+            currentKey = newKey
             loadLyricsFor(nowPlaying)
         }
         if (rebuildQueue) {
@@ -449,7 +676,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (song == null) return
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) { LyricsRepository.load(getApplication(), song) }
-            if (currentSongId == song.id) {
+            if (currentKey == song.key) {
                 lyrics = result?.lyrics
                 lyricsUserImported = result?.userImported ?: false
             }

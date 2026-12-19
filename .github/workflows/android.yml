@@ -47,9 +47,13 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Unit tests
+        env:
+          JAMENDO_CLIENT_ID: ${{ secrets.JAMENDO_CLIENT_ID }}
         run: ./gradlew --no-daemon --stacktrace testDebugUnitTest
 
       - name: Build debug APK
+        env:
+          JAMENDO_CLIENT_ID: ${{ secrets.JAMENDO_CLIENT_ID }}
         run: ./gradlew --no-daemon --stacktrace assembleDebug
 
       - name: Upload test reports
@@ -76,6 +80,7 @@ jobs:
       - name: Build signed release APK
         id: release
         env:
+          JAMENDO_CLIENT_ID: ${{ secrets.JAMENDO_CLIENT_ID }}
           KS_B64: ${{ secrets.SONICGLASS_KEYSTORE_BASE64 }}
           SONICGLASS_KEYSTORE_PASSWORD: ${{ secrets.SONICGLASS_KEYSTORE_PASSWORD }}
           SONICGLASS_KEY_ALIAS: ${{ secrets.SONICGLASS_KEY_ALIAS }}

@@ -56,6 +56,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -73,6 +74,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sonicglass.app.LoadState
+import com.sonicglass.app.NetState
 import com.sonicglass.app.MainViewModel
 import com.sonicglass.app.data.Song
 import com.sonicglass.app.data.SortOrder
@@ -127,8 +129,8 @@ fun LibraryScreen(vm: MainViewModel, onOpenDetail: (String) -> Unit, onPickPlayl
     val sorted = remember(vm.songs, vm.sortOrder) { sortSongs(vm.songs, vm.sortOrder) }
     val artists = remember(vm.songs) { groupArtists(vm.songs) }
     val albums = remember(vm.songs) { groupAlbums(vm.songs) }
-    val favorites = remember(sorted, vm.favorites) { sorted.filter { it.id in vm.favorites } }
-    val recents = remember(vm.recents, vm.songsById) { vm.recents.mapNotNull { vm.songById(it) } }
+    val favorites = remember(vm.favorites, vm.songsByKey, vm.remoteCache) { vm.favorites.toList().reversed().mapNotNull { vm.songByKey(it) } }
+    val recents = remember(vm.recents, vm.songsByKey, vm.remoteCache) { vm.recents.mapNotNull { vm.songByKey(it) } }
     val sections = listOf(
         Txt.sectionSongs, Txt.sectionArtists, Txt.sectionAlbums, Txt.sectionFavorites, Txt.sectionRecents
     )
@@ -300,7 +302,7 @@ private fun SongsSection(
                     TextButton(onClick = headerAction.second) { Text(headerAction.first, color = Mint) }
                 }
             }
-            itemsIndexed(list, key = { _, s -> s.id }) { index, song ->
+            itemsIndexed(list, key = { _, s -> s.key }) { index, song ->
                 SongRow(song, vm, onPickPlaylist, onClick = { vm.playList(list, index) })
             }
         }
@@ -314,7 +316,11 @@ private fun SongsSection(
 @Composable
 fun SearchScreen(vm: MainViewModel, onPickPlaylist: (Song) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
-    val results = remember(query, vm.songs, vm.sortOrder) { sortSongs(filterSongs(vm.songs, query), vm.sortOrder) }
+    val local = remember(query, vm.songs, vm.sortOrder) { sortSongs(filterSongs(vm.songs, query), vm.sortOrder) }
+    LaunchedEffect(query) {
+        delay(500)
+        vm.searchOnline(query)
+    }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
         Spacer(Modifier.height(14.dp))
@@ -329,12 +335,33 @@ fun SearchScreen(vm: MainViewModel, onPickPlaylist: (Song) -> Unit) {
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
         )
         Spacer(Modifier.height(8.dp))
-        when {
-            query.isBlank() -> EmptyState(Icons.Default.Search, Txt.searchPrompt)
-            results.isEmpty() -> EmptyState(Icons.Default.Search, Txt.searchNoResults)
-            else -> LazyColumn(contentPadding = PaddingValues(bottom = 12.dp)) {
-                itemsIndexed(results, key = { _, s -> s.id }) { index, song ->
-                    SongRow(song, vm, onPickPlaylist, onClick = { vm.playList(results, index) })
+        if (query.isBlank()) {
+            EmptyState(Icons.Default.Search, Txt.searchPrompt, Txt.searchOnlineHint)
+        } else {
+            val online = vm.onlineResults
+            LazyColumn(contentPadding = PaddingValues(bottom = 12.dp)) {
+                if (local.isNotEmpty()) {
+                    item { SectionHeader(Txt.localResultsTitle) }
+                    itemsIndexed(local, key = { _, s -> s.key }) { index, song ->
+                        SongRow(song, vm, onPickPlaylist, onClick = { vm.playList(local, index) })
+                    }
+                }
+                item { SectionHeader(Txt.onlineResultsTitle) }
+                when (val state = vm.onlineSearchState) {
+                    NetState.Loading -> item { LoadingState(Txt.loadingOnline) }
+                    is NetState.Error -> item {
+                        EmptyState(
+                            Icons.Default.Search, Txt.errorOnline, state.message,
+                            actionLabel = Txt.retryOnline, onAction = { vm.searchOnline(query) },
+                        )
+                    }
+                    else -> if (online.isEmpty()) {
+                        if (query.trim().length >= 2) item { EmptyState(Icons.Default.Search, Txt.searchNoResults) }
+                    } else {
+                        itemsIndexed(online, key = { _, s -> "online:" + s.key }) { index, song ->
+                            SongRow(song, vm, onPickPlaylist, onClick = { vm.playList(online, index) })
+                        }
+                    }
                 }
             }
         }
@@ -375,7 +402,7 @@ fun PlaylistsScreen(vm: MainViewModel, onOpen: (Long) -> Unit) {
         } else {
             LazyColumn(contentPadding = PaddingValues(bottom = 12.dp)) {
                 items(vm.playlists, key = { it.id }) { p ->
-                    val count = remember(p, vm.songsById) { vm.playlistSongs(p).size }
+                    val count = remember(p, vm.songsByKey, vm.remoteCache) { vm.playlistSongs(p).size }
                     GroupRow(
                         title = p.name,
                         subtitle = Txt.songCount(count),
@@ -448,7 +475,7 @@ fun CollectionDetailScreen(
                         }
                     }
                 }
-                itemsIndexed(songs, key = { _, s -> s.id }) { index, song ->
+                itemsIndexed(songs, key = { _, s -> s.key }) { index, song ->
                     SongRow(
                         song, vm, onPickPlaylist,
                         onClick = { vm.playList(songs, index) },
@@ -474,7 +501,7 @@ fun PlaylistDetailScreen(
     }
     var renaming by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
-    val songs = remember(playlist, vm.songsById) { vm.playlistSongs(playlist) }
+    val songs = remember(playlist, vm.songsByKey, vm.remoteCache) { vm.playlistSongs(playlist) }
 
     if (renaming) {
         TextInputDialog(
@@ -505,7 +532,7 @@ fun PlaylistDetailScreen(
             Txt.playlistRename to { renaming = true },
             Txt.playlistDelete to { deleting = true },
         ),
-        rowExtraMenu = { song -> listOf(Txt.removeFromPlaylist to { vm.removeFromPlaylist(playlist.id, song.id) }) },
+        rowExtraMenu = { song -> listOf(Txt.removeFromPlaylist to { vm.removeFromPlaylist(playlist.id, song.key) }) },
     )
 }
 
@@ -562,6 +589,37 @@ fun SettingsScreen(vm: MainViewModel) {
                     runCatching { context.startActivity(intent) }
                 }) { Text(Txt.notifOpenSettings, color = Mint) }
             }
+        }
+
+        var jamendoId by rememberSaveable { mutableStateOf(vm.jamendoClientId) }
+        var audiusKey by rememberSaveable { mutableStateOf(vm.audiusApiKey) }
+        GlassCard(Modifier.fillMaxWidth()) {
+            SectionLabel(Txt.settingsOnlineSection)
+            Text(Txt.jamendoHelp, color = Muted, fontSize = 12.sp)
+            Spacer(Modifier.height(10.dp))
+            OutlinedTextField(
+                value = jamendoId,
+                onValueChange = { jamendoId = it.trim() },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text(Txt.jamendoLabel) },
+            )
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = audiusKey,
+                onValueChange = { audiusKey = it.trim() },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text(Txt.audiusLabel) },
+            )
+            Spacer(Modifier.height(10.dp))
+            PrimaryButton(Txt.save, {
+                vm.saveJamendoClientId(jamendoId)
+                vm.saveAudiusApiKey(audiusKey)
+            })
+            Spacer(Modifier.height(8.dp))
+            Text(Txt.attributionJamendo, color = Muted, fontSize = 11.sp)
+            Text(Txt.attributionAudius, color = Muted, fontSize = 11.sp)
         }
 
         GlassCard(Modifier.fillMaxWidth()) {

@@ -4,9 +4,21 @@ import android.net.Uri
 import java.text.Collator
 import java.util.Locale
 
-/** A song discovered in MediaStore. Pure data (no Android framework objects) so it is unit-testable. */
+enum class Source(val label: String) {
+    LOCAL("Trên máy"),
+    JAMENDO("Jamendo"),
+    AUDIUS("Audius"),
+}
+
+fun localKey(mediaStoreId: Long): String = "local:$mediaStoreId"
+
+/**
+ * A playable track: either a file on the device (MediaStore) or an online track.
+ * [key] is the stable identity ("local:123", "jamendo:456", "audius:abc") used by
+ * favorites, recents, playlists and the player queue. Pure data, so it is unit-testable.
+ */
 data class Song(
-    val id: Long,
+    val key: String,
     val title: String,
     val artist: String,
     val album: String,
@@ -16,11 +28,17 @@ data class Song(
     val dateAddedSec: Long,
     val uriString: String,
     val path: String?,
+    val source: Source = Source.LOCAL,
+    val artworkUrl: String? = null,
+    val licenseUrl: String? = null,
+    val shareUrl: String? = null,
 ) {
     val uri: Uri get() = Uri.parse(uriString)
+    val isRemote: Boolean get() = source != Source.LOCAL
+    val localId: Long get() = if (source == Source.LOCAL) key.substringAfter(':').toLongOrNull() ?: -1L else -1L
 }
 
-data class Playlist(val id: Long, val name: String, val songIds: List<Long>)
+data class Playlist(val id: Long, val name: String, val songKeys: List<String>)
 
 data class ArtistGroup(val name: String, val songs: List<Song>)
 
