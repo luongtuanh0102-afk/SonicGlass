@@ -162,7 +162,7 @@ fun LibraryScreen(vm: MainViewModel, onOpenDetail: (String) -> Unit, onPickPlayl
                             trailingIcon = {
                                 if (order == vm.sortOrder) Icon(Icons.Default.Check, null, tint = Emerald)
                             },
-                            onClick = { sortMenu = false; vm.setSortOrder(order) },
+                            onClick = { sortMenu = false; vm.changeSortOrder(order) },
                         )
                     }
                 }
@@ -530,12 +530,12 @@ fun SettingsScreen(vm: MainViewModel) {
             SectionLabel(Txt.settingsSortSection)
             SortOrder.entries.forEach { order ->
                 Row(
-                    Modifier.fillMaxWidth().clickable { vm.setSortOrder(order) },
+                    Modifier.fillMaxWidth().clickable { vm.changeSortOrder(order) },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     RadioButton(
                         selected = vm.sortOrder == order,
-                        onClick = { vm.setSortOrder(order) },
+                        onClick = { vm.changeSortOrder(order) },
                         colors = RadioButtonDefaults.colors(selectedColor = Emerald, unselectedColor = Muted),
                     )
                     Text(order.label(), color = Color.White)

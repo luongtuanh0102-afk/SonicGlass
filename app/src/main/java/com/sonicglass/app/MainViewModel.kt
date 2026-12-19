@@ -170,7 +170,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun songById(id: Long): Song? = songsById[id]
 
-    fun setSortOrder(order: SortOrder) {
+    fun changeSortOrder(order: SortOrder) {
         sortOrder = order
         store.saveSortOrder(order)
     }
