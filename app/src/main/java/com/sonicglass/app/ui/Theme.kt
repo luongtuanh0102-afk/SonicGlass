@@ -20,13 +20,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 
-// Emerald Glass palette
-val Ink = Color(0xFF07130F)
-val Emerald = Color(0xFF21D18B)
-val Mint = Color(0xFF9AF4C9)
-val DeepEmerald = Color(0xFF075B3C)
-val Muted = Color(0xFF8FA89D)
-val PanelSolid = Color(0xFF14251E)
+// Deep, cool palette: luminous accents over a near-black glass canvas.
+val Ink = Color(0xFF050B0D)
+val Emerald = Color(0xFF55E6B0)
+val Mint = Color(0xFFB5FFE0)
+val DeepEmerald = Color(0xFF087B61)
+val Muted = Color(0xFF91AAA3)
+val PanelSolid = Color(0xFF132321)
 
 @Composable
 fun SonicTheme(content: @Composable () -> Unit) {
@@ -40,30 +40,34 @@ fun SonicTheme(content: @Composable () -> Unit) {
             onBackground = Color.White,
             surface = PanelSolid,
             onSurface = Color.White,
-            surfaceVariant = Color(0xFF1B3128),
+            surfaceVariant = Color(0xFF1B302E),
             onSurfaceVariant = Mint,
-            error = Color(0xFFFF6B6B),
+            error = Color(0xFFFF7777),
         ),
         content = content,
     )
 }
 
-/** Full-screen emerald gradient with soft light glows behind the glass panels. */
+/** Dark atmospheric canvas with restrained emerald and cool-white light blooms. */
 @Composable
 fun GlassBackground(content: @Composable BoxScope.() -> Unit) {
     Box(
         Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF123B2C), Ink, Color(0xFF050B08))))
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xFF102824), Color(0xFF071211), Ink, Color(0xFF030708))
+                )
+            )
     ) {
         Box(
             Modifier
                 .fillMaxSize()
                 .background(
                     Brush.radialGradient(
-                        colors = listOf(Emerald.copy(alpha = 0.20f), Color.Transparent),
+                        colors = listOf(Color(0xFF62F5C0).copy(alpha = 0.16f), Color.Transparent),
                         center = Offset(900f, 0f),
-                        radius = 900f,
+                        radius = 980f,
                     )
                 )
         )
@@ -72,9 +76,9 @@ fun GlassBackground(content: @Composable BoxScope.() -> Unit) {
                 .fillMaxSize()
                 .background(
                     Brush.radialGradient(
-                        colors = listOf(DeepEmerald.copy(alpha = 0.35f), Color.Transparent),
+                        colors = listOf(DeepEmerald.copy(alpha = 0.24f), Color.Transparent),
                         center = Offset(0f, 2000f),
-                        radius = 1100f,
+                        radius = 1150f,
                     )
                 )
         )
@@ -82,21 +86,39 @@ fun GlassBackground(content: @Composable BoxScope.() -> Unit) {
     }
 }
 
-/** Translucent frosted-glass surface with a light rim. */
+/**
+ * Lightweight liquid-glass surface. Uses layered translucent gradients and a fine rim
+ * instead of real-time blur, keeping scrolling and animations smooth on mid-range phones.
+ */
 fun Modifier.glass(shape: Shape = RoundedCornerShape(22.dp)): Modifier = this
     .clip(shape)
     .background(
         Brush.linearGradient(
-            listOf(Color(0xFF1F4437).copy(alpha = 0.70f), Color(0xFF0E1D17).copy(alpha = 0.82f))
+            colorStops = arrayOf(
+                0.0f to Color(0xFFBFFFF0).copy(alpha = 0.13f),
+                0.18f to Color(0xFF3A8F78).copy(alpha = 0.22f),
+                0.58f to Color(0xFF15352F).copy(alpha = 0.72f),
+                1.0f to Color(0xFF081613).copy(alpha = 0.88f),
+            ),
+            start = Offset(0f, 0f),
+            end = Offset(900f, 1200f),
         )
     )
     .border(
         1.dp,
-        Brush.linearGradient(listOf(Color.White.copy(alpha = 0.26f), Color.White.copy(alpha = 0.03f))),
+        Brush.linearGradient(
+            colors = listOf(
+                Color.White.copy(alpha = 0.42f),
+                Color(0xFF8FFFD7).copy(alpha = 0.18f),
+                Color.White.copy(alpha = 0.045f),
+            ),
+            start = Offset(0f, 0f),
+            end = Offset(700f, 900f),
+        ),
         shape,
     )
 
 @Composable
 fun GlassCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.glass().padding(16.dp), content = content)
+    Column(modifier.glass(RoundedCornerShape(24.dp)).padding(16.dp), content = content)
 }

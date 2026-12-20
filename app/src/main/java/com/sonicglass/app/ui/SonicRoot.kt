@@ -11,7 +11,10 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
@@ -193,17 +197,26 @@ private fun BottomBar(selected: Int, onSelect: (Int) -> Unit) {
         Triple(TAB_SETTINGS, Icons.Default.Settings, Txt.navSettings),
     )
     Row(
-        Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 6.dp),
-        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceAround,
+        Modifier.fillMaxWidth()
+            .padding(horizontal = 10.dp, vertical = 5.dp)
+            .glass(RoundedCornerShape(26.dp))
+            .padding(horizontal = 3.dp, vertical = 5.dp),
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         items.forEach { (index, icon, label) ->
-            val tint by animateColorAsState(if (selected == index) Emerald else Muted, label = "navtint")
+            val isSelected = selected == index
+            val tint by animateColorAsState(if (isSelected) Mint else Muted, label = "navtint")
             Column(
-                Modifier.clickable { onSelect(index) }.padding(horizontal = 8.dp, vertical = 6.dp),
+                Modifier.weight(1f)
+                    .clip(RoundedCornerShape(19.dp))
+                    .background(if (isSelected) Emerald.copy(alpha = 0.17f) else androidx.compose.ui.graphics.Color.Transparent)
+                    .clickable { onSelect(index) }
+                    .padding(horizontal = 2.dp, vertical = 7.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Icon(icon, contentDescription = label, tint = tint)
-                Text(label, color = tint, fontSize = 10.sp)
+                Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(21.dp))
+                Text(label, color = tint, fontSize = 9.sp, maxLines = 1)
             }
         }
     }
