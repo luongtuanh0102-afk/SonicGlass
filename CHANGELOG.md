@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Changed: online sources now sit behind a `MusicProvider` interface and a `ProviderRegistry` (parallel requests, round-robin merge, per-provider failure isolation). Jamendo and Audius behave as before.
+- New: unit tests for the registry (merge, duplicates, failure isolation, skipped providers, capability filtering).
+- Docs: `docs/ARCHITECTURE.md` no longer claims the app has no INTERNET permission.
+
 ## 1.0.0 (unreleased: build not yet verified)
 
 Rebuilt from the preliminary "Release 1.0.0" package. Kept: emerald palette, glass cards, Media3 session service idea.

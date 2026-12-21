@@ -29,14 +29,14 @@ import com.sonicglass.app.data.SortOrder
 import com.sonicglass.app.data.Source
 import com.sonicglass.app.lyrics.Lyrics
 import com.sonicglass.app.lyrics.LyricsRepository
-import com.sonicglass.app.online.AudiusApi
+import com.sonicglass.app.online.AggregateResult
+import com.sonicglass.app.online.AudiusProvider
 import com.sonicglass.app.online.GENRES
-import com.sonicglass.app.online.JamendoApi
+import com.sonicglass.app.online.JamendoProvider
+import com.sonicglass.app.online.ProviderRegistry
 import com.sonicglass.app.ui.Txt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -58,10 +58,11 @@ sealed interface NetState {
     data class Error(val message: String) : NetState
 }
 
-enum class DiscoverSource(val label: String) {
-    ALL("Tất cả"),
-    JAMENDO("Jamendo"),
-    AUDIUS("Audius"),
+/** [providerId] null = every provider. */
+enum class DiscoverSource(val label: String, val providerId: String?) {
+    ALL("Tất cả", null),
+    JAMENDO("Jamendo", JamendoProvider.ID),
+    AUDIUS("Audius", AudiusProvider.ID),
 }
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -352,76 +353,37 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         else -> e.message ?: Txt.unknownError
     }
 
-    private suspend fun fetchBoth(
-        wantJamendo: Boolean,
-        wantAudius: Boolean,
-        jamendo: () -> List<Song>,
-        audius: () -> List<Song>,
-    ): Triple<List<Song>, List<String>, Boolean> = coroutineScope {
-        val notes: MutableList<String> = java.util.Collections.synchronizedList(ArrayList<String>())
-        var anyAttempt = false
-        var jamendoResult: List<Song> = emptyList()
-        var audiusResult: List<Song> = emptyList()
-        val jobs = ArrayList<kotlinx.coroutines.Deferred<Unit>>()
-        if (wantJamendo) {
-            if (!jamendoConfigured) {
-                notes.add(Txt.jamendoNeedsId)
-            } else {
-                anyAttempt = true
-                jobs.add(async(Dispatchers.IO) {
-                    try {
-                        jamendoResult = jamendo()
-                    } catch (e: Exception) {
-                        notes.add("Jamendo: " + netMessage(e))
-                    }
-                    Unit
-                })
-            }
+    /** Built per request from the current settings, so providers stay immutable and thread-safe. */
+    private fun providerRegistry() = ProviderRegistry(
+        listOf(JamendoProvider(effectiveJamendoId()), AudiusProvider(audiusApiKey))
+    )
+
+    /** Turns a registry result into notes for the user and the state of the request. */
+    private fun describe(result: AggregateResult): Pair<List<String>, NetState> {
+        val notes = ArrayList<String>()
+        result.skipped.forEach { notes.add(if (it.id == JamendoProvider.ID) Txt.jamendoNeedsId else it.label) }
+        result.failures.forEach { notes.add(it.provider.label + ": " + netMessage(it.error)) }
+        val state = when {
+            result.songs.isNotEmpty() -> NetState.Ready
+            !result.attempted -> NetState.Error(Txt.jamendoNeedsId)
+            notes.isNotEmpty() -> NetState.Error(notes.joinToString("\n"))
+            else -> NetState.Ready
         }
-        if (wantAudius) {
-            anyAttempt = true
-            jobs.add(async(Dispatchers.IO) {
-                try {
-                    audiusResult = audius()
-                } catch (e: Exception) {
-                    notes.add("Audius: " + netMessage(e))
-                }
-                Unit
-            })
-        }
-        jobs.forEach { it.await() }
-        // Interleave so both sources are visible at the top.
-        val merged = ArrayList<Song>()
-        val max = maxOf(jamendoResult.size, audiusResult.size)
-        for (i in 0 until max) {
-            jamendoResult.getOrNull(i)?.let { merged.add(it) }
-            audiusResult.getOrNull(i)?.let { merged.add(it) }
-        }
-        Triple(merged.distinctBy { it.key }, notes.toList(), anyAttempt)
+        return notes to state
     }
 
     fun loadDiscover() {
         discoverJob?.cancel()
         discoverState = NetState.Loading
         val genre = GENRES[discoverGenre]
-        val source = discoverSource
-        val clientId = effectiveJamendoId()
-        val apiKey = audiusApiKey
+        val providerId = discoverSource.providerId
+        val registry = providerRegistry()
         discoverJob = viewModelScope.launch {
-            val (tracks, notes, attempted) = fetchBoth(
-                wantJamendo = source != DiscoverSource.AUDIUS,
-                wantAudius = source != DiscoverSource.JAMENDO,
-                jamendo = { JamendoApi.trending(clientId, genre.jamendoTag) },
-                audius = { AudiusApi.trending(apiKey, genre.audiusGenre) },
-            )
-            discoverTracks = tracks
+            val result = registry.trending(genre, providerId)
+            val (notes, state) = describe(result)
+            discoverTracks = result.songs
             discoverNotes = notes
-            discoverState = when {
-                tracks.isNotEmpty() -> NetState.Ready
-                !attempted -> NetState.Error(Txt.jamendoNeedsId)
-                notes.isNotEmpty() -> NetState.Error(notes.joinToString("\n"))
-                else -> NetState.Ready
-            }
+            discoverState = state
         }
     }
 
@@ -434,22 +396,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         onlineSearchState = NetState.Loading
-        val clientId = effectiveJamendoId()
-        val apiKey = audiusApiKey
+        val registry = providerRegistry()
         searchJob = viewModelScope.launch {
-            val (tracks, notes, attempted) = fetchBoth(
-                wantJamendo = true,
-                wantAudius = true,
-                jamendo = { JamendoApi.search(clientId, q) },
-                audius = { AudiusApi.search(apiKey, q) },
-            )
-            onlineResults = tracks
-            onlineSearchState = when {
-                tracks.isNotEmpty() -> NetState.Ready
-                !attempted -> NetState.Error(Txt.jamendoNeedsId)
-                notes.isNotEmpty() -> NetState.Error(notes.joinToString("\n"))
-                else -> NetState.Ready
-            }
+            val result = registry.search(q)
+            onlineResults = result.songs
+            onlineSearchState = describe(result).second
         }
     }
 

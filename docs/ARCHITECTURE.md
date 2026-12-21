@@ -12,6 +12,10 @@ app/src/main/java/com/sonicglass/app/
 │   ├── Models.kt             Song, Playlist, SortOrder, sorting/filter/grouping (pure Kotlin)
 │   ├── MediaStoreScanner.kt  Reads the device audio library
 │   └── LibraryStore.kt       SharedPreferences persistence + JSON codec (StoreCodec)
+├── online/
+│   ├── OnlineApi.kt          Jamendo/Audius HTTP clients, JSON parsers, genre list
+│   ├── MusicProvider.kt      MusicProvider interface + JamendoProvider, AudiusProvider
+│   └── ProviderRegistry.kt   Asks all providers in parallel, merges, isolates failures
 ├── lyrics/
 │   └── Lyrics.kt             LRC parser + LyricsRepository (user-imported or sibling .lrc)
 └── ui/
@@ -39,7 +43,15 @@ Room/DataStore were deliberately not used: fewer dependencies and no annotation 
 
 ## Design decisions worth knowing
 
-- No INTERNET permission, so no streaming and no online lyrics in 1.0.0. The preliminary package's "play HTTPS URL" feature was removed because it was outside the requirements and conflicts with the offline/privacy stance.
-- Permissions: `READ_MEDIA_AUDIO` (Android 13+) or `READ_EXTERNAL_STORAGE` (up to Android 12), `POST_NOTIFICATIONS`, foreground-service media playback, `WAKE_LOCK`.
+- Online music (Discover and online search) uses the INTERNET permission. Sources are Jamendo and Audius, behind the `MusicProvider` interface. The earlier "play any HTTPS URL" feature stays removed.
+- Permissions: `READ_MEDIA_AUDIO` (Android 13+) or `READ_EXTERNAL_STORAGE` (up to Android 12), `POST_NOTIFICATIONS`, `INTERNET`, foreground-service media playback, `WAKE_LOCK`.
 - The service is exported because the system and controllers (Bluetooth, lock screen) must bind to the session.
 - Lyrics are read only from user-owned files. Android 13 normally blocks apps from reading arbitrary `.lrc` files beside music, so the reliable path is the per-song "Thêm file lời" import.
+
+## Online providers
+
+`MusicProvider` is one music source: `id`, `label`, `capabilities` (search, trending, needs a credential), `isConfigured()`, `trending(genre, limit)` and `search(query, limit)`. Implementations do blocking IO.
+
+`ProviderRegistry` asks every provider that supports the request in parallel on `Dispatchers.IO`, then returns an `AggregateResult`: songs merged round-robin without duplicate keys, plus one `ProviderOutcome` per provider (`Ok`, `Failed`, or `Skipped` when a credential is missing). One provider failing never hides the others. `MainViewModel` builds a registry per request from the current settings and turns the outcomes into notes for the user.
+
+Adding a source: implement `MusicProvider`, add it to `MainViewModel.providerRegistry()`, and extend `DiscoverSource` for the filter chip. Only add sources whose official API and license terms allow in-app playback, and never put credentials in the repo or the APK.
