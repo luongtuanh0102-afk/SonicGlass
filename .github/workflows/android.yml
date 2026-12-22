@@ -75,6 +75,7 @@ jobs:
       # ---- Signed release (only when the 4 signing secrets exist; never runs on fork PRs) ----
       - name: Build signed release APK
         id: release
+        env:
           KS_B64: ${{ secrets.SONICGLASS_KEYSTORE_BASE64 }}
           SONICGLASS_KEYSTORE_PASSWORD: ${{ secrets.SONICGLASS_KEYSTORE_PASSWORD }}
           SONICGLASS_KEY_ALIAS: ${{ secrets.SONICGLASS_KEY_ALIAS }}
