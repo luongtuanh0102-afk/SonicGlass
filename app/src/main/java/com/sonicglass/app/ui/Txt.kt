@@ -99,7 +99,7 @@ object Txt {
     const val discoverEmpty = "Không có bài nào cho mục này."
     const val onlineResultsTitle = "Trực tuyến"
     const val localResultsTitle = "Trên máy"
-    const val searchOnlineHint = "Gõ ít nhất 2 ký tự để tìm cả nhạc online."
+    const val searchOnlineHint = "Gõ ít nhất 2 ký tự để tìm cả nhạc online, hoặc dán liên kết YouTube, Spotify, Apple Music, SoundCloud để phát."
     const val settingsOnlineSection = "Nhạc trực tuyến"
     const val youtubeKeyLabel = "Khóa YouTube Data API v3"
     const val youtubeKeyHelp =
@@ -107,11 +107,13 @@ object Txt {
             "Dán khóa vào đây; khóa chỉ lưu trên máy này. Hạn mức miễn phí khoảng 100 lượt tìm kiếm mỗi ngày."
     const val saved = "Đã lưu"
     const val attributionYouTube =
-        "Nhạc online phát bằng trình phát chính thức của YouTube, theo Điều khoản dịch vụ của YouTube."
-    const val youtubePlayerTitle = "ĐANG PHÁT TỪ YOUTUBE"
-    const val youtubeBackgroundNote =
-        "YouTube chỉ phát khi màn hình bật và trình phát đang hiển thị. Nhạc trên máy vẫn phát nền bình thường."
-    const val youtubeNoQueue = "Bài YouTube không thêm vào hàng đợi được. Hãy chọn bài để phát."
+        "Nhạc online phát bằng trình phát chính thức của YouTube, Spotify, Apple Music và SoundCloud, theo điều khoản của từng dịch vụ."
+    fun externalPlayerTitle(label: String) = "ĐANG PHÁT TỪ ${label.uppercase()}"
+    const val externalNote =
+        "Nhạc online chỉ phát khi màn hình bật và trình phát đang hiển thị. Spotify và Apple Music có thể chỉ phát " +
+            "bản nghe thử ngắn nếu bạn chưa đăng nhập tài khoản của họ trong trình phát. " +
+            "Nhạc trên máy vẫn phát nền bình thường."
+    const val externalNoQueue = "Bài online không thêm vào hàng đợi được. Hãy chọn bài để phát."
     const val openLicense = "Xem giấy phép"
     const val openSource = "Mở trang bài hát"
     const val sourceOnline = "Trực tuyến"
@@ -162,7 +164,7 @@ object Txt {
     const val notifOpenSettings = "Mở cài đặt thông báo"
     const val settingsAboutSection = "Giới thiệu"
     const val aboutBody =
-        "Sonic Glass phát nhạc có sẵn trên máy bạn và nhạc online từ YouTube. " +
+        "Sonic Glass phát nhạc có sẵn trên máy bạn và nhạc online từ YouTube, Spotify, Apple Music và SoundCloud. " +
             "Ứng dụng không có tài khoản, không quảng cáo và không thu thập dữ liệu cá nhân."
     fun version(v: String) = "Phiên bản $v"
     fun scannedCount(n: Int) = "Đã tìm thấy $n bài hát trên máy"

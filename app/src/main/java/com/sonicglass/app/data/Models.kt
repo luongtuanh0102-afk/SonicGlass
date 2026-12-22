@@ -7,6 +7,9 @@ import java.util.Locale
 enum class Source(val label: String) {
     LOCAL("Trên máy"),
     YOUTUBE("YouTube"),
+    SPOTIFY("Spotify"),
+    APPLE_MUSIC("Apple Music"),
+    SOUNDCLOUD("SoundCloud"),
 }
 
 fun localKey(mediaStoreId: Long): String = "local:$mediaStoreId"
@@ -34,8 +37,8 @@ data class Song(
 ) {
     val uri: Uri get() = Uri.parse(uriString)
     val isRemote: Boolean get() = source != Source.LOCAL
-    /** Played by another service's own player (YouTube), not by the in-app audio player. */
-    val isExternal: Boolean get() = source == Source.YOUTUBE
+    /** Played by the service's own official player (YouTube, Spotify, ...), not by the in-app audio player. */
+    val isExternal: Boolean get() = source != Source.LOCAL
     val youtubeId: String? get() = if (source == Source.YOUTUBE) key.substringAfter(':') else null
     val localId: Long get() = if (source == Source.LOCAL) key.substringAfter(':').toLongOrNull() ?: -1L else -1L
 }

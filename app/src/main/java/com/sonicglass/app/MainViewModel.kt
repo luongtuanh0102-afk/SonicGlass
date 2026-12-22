@@ -30,6 +30,8 @@ import com.sonicglass.app.data.Source
 import com.sonicglass.app.lyrics.Lyrics
 import com.sonicglass.app.lyrics.LyricsRepository
 import com.sonicglass.app.online.AggregateResult
+import com.sonicglass.app.online.LinkApi
+import com.sonicglass.app.online.LinkResolver
 import com.sonicglass.app.online.GENRES
 import com.sonicglass.app.online.YouTubeProvider
 import com.sonicglass.app.online.ProviderRegistry
@@ -365,6 +367,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun searchOnline(query: String) {
         searchJob?.cancel()
         val q = query.trim()
+        // A pasted YouTube, Spotify, Apple Music or SoundCloud link is opened directly.
+        val link = LinkResolver.parse(q)
+        if (link != null) {
+            onlineSearchState = NetState.Loading
+            searchJob = viewModelScope.launch {
+                val song = withContext(Dispatchers.IO) { LinkApi.resolve(link) }
+                onlineResults = listOf(song)
+                onlineSearchState = NetState.Ready
+            }
+            return
+        }
         if (q.length < 2) {
             onlineResults = emptyList()
             onlineSearchState = NetState.Idle
@@ -444,6 +457,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val key = item.mediaId
         val source = when {
             key.startsWith("youtube:") -> Source.YOUTUBE
+            key.startsWith("spotify:") -> Source.SPOTIFY
+            key.startsWith("applemusic:") -> Source.APPLE_MUSIC
+            key.startsWith("soundcloud:") -> Source.SOUNDCLOUD
             else -> Source.LOCAL
         }
         val artwork = item.mediaMetadata.artworkUri?.toString()
@@ -486,36 +502,36 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    // ---- YouTube: played by YouTube's own embedded player, never through the audio player ----
+    // ---- External: played by each service's own official player, never through the audio player ----
 
-    var youtubeSong by mutableStateOf<Song?>(null); private set
-    private var youtubeQueue: List<Song> = emptyList()
-    private var youtubeIndex by mutableIntStateOf(-1)
+    var externalSong by mutableStateOf<Song?>(null); private set
+    private var externalQueue: List<Song> = emptyList()
+    private var externalIndex by mutableIntStateOf(-1)
 
-    val youtubeHasPrevious: Boolean get() = youtubeIndex > 0
-    val youtubeHasNext: Boolean get() = youtubeIndex in 0 until youtubeQueue.lastIndex
+    val externalHasPrevious: Boolean get() = externalIndex > 0
+    val externalHasNext: Boolean get() = externalIndex in 0 until externalQueue.lastIndex
 
-    private fun playYouTube(list: List<Song>, index: Int) {
+    private fun playExternal(list: List<Song>, index: Int) {
         val song = list.getOrNull(index) ?: return
         controller?.pause()
-        youtubeQueue = list
-        youtubeIndex = index
-        youtubeSong = song
+        externalQueue = list
+        externalIndex = index
+        externalSong = song
         recordRecent(song)
     }
 
-    fun youtubeNext() {
-        if (youtubeHasNext) playYouTube(youtubeQueue, youtubeIndex + 1)
+    fun externalNext() {
+        if (externalHasNext) playExternal(externalQueue, externalIndex + 1)
     }
 
-    fun youtubePrevious() {
-        if (youtubeHasPrevious) playYouTube(youtubeQueue, youtubeIndex - 1)
+    fun externalPrevious() {
+        if (externalHasPrevious) playExternal(externalQueue, externalIndex - 1)
     }
 
-    fun closeYouTube() {
-        youtubeSong = null
-        youtubeQueue = emptyList()
-        youtubeIndex = -1
+    fun closeExternal() {
+        externalSong = null
+        externalQueue = emptyList()
+        externalIndex = -1
     }
 
     /** Replace the queue with [list] and start playing at [index]. */
@@ -523,7 +539,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val target = list.getOrNull(index) ?: return
         if (target.isExternal) {
             val external = list.filter { it.isExternal }
-            playYouTube(external, external.indexOfFirst { it.key == target.key }.coerceAtLeast(0))
+            playExternal(external, external.indexOfFirst { it.key == target.key }.coerceAtLeast(0))
             return
         }
         val c = controller
@@ -533,7 +549,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         val playable = list.filter { !it.isExternal }
         if (playable.isEmpty()) return
-        closeYouTube()
+        closeExternal()
         if (shuffleOn != null) {
             c.shuffleModeEnabled = shuffleOn
             store.saveShuffle(shuffleOn)
@@ -594,7 +610,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun playNext(song: Song) {
         if (song.isExternal) {
-            toast = Txt.youtubeNoQueue
+            toast = Txt.externalNoQueue
             return
         }
         val c = controller ?: return
@@ -608,7 +624,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun addToQueue(song: Song) {
         if (song.isExternal) {
-            toast = Txt.youtubeNoQueue
+            toast = Txt.externalNoQueue
             return
         }
         val c = controller ?: return
