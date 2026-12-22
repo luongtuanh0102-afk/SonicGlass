@@ -61,7 +61,7 @@ Adding a source: implement `MusicProvider` and add it to `MainViewModel.provider
 
 Songs from these services (`Song.isExternal`, keys `youtube:`, `spotify:`, `applemusic:`, `soundcloud:`) are never turned into media items for the audio player. `MainViewModel.playList` routes them to `playExternal`, which shows `ExternalPlayerOverlay`:
 
-- YouTube: the official IFrame player (via `androidyoutubeplayer`).
+- YouTube: the official IFrame player in our own WebView, loaded with `https://<application id>` as the base URL so YouTube receives the required Referer.
 - Spotify, Apple Music, SoundCloud: each service's official embed page in a WebView (`LinkResolver.embedUrl`).
 
 The player stays visible and is paused when the app is backgrounded. Consequences: no background playback and no lock-screen controls for these songs, they cannot be added to the audio queue, and Spotify / Apple Music may play only short previews unless the user signs in to their account inside the embed. Local songs keep the normal Media3 path. Audio is never extracted from any service.
