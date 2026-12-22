@@ -109,6 +109,8 @@ object Txt {
     const val attributionYouTube =
         "Nhạc online phát bằng trình phát chính thức của YouTube, Spotify, Apple Music và SoundCloud, theo điều khoản của từng dịch vụ."
     fun externalPlayerTitle(label: String) = "ĐANG PHÁT TỪ ${label.uppercase()}"
+    const val openInYouTube = "Mở trong YouTube"
+
     const val externalNote =
         "Nhạc online chỉ phát khi màn hình bật và trình phát đang hiển thị. Spotify và Apple Music có thể chỉ phát " +
             "bản nghe thử ngắn nếu bạn chưa đăng nhập tài khoản của họ trong trình phát. " +

@@ -1,6 +1,9 @@
 package com.sonicglass.app.ui
 
 import android.annotation.SuppressLint
+import android.content.Intent
+import android.net.Uri
+import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.Arrangement
@@ -23,8 +26,10 @@ import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,11 +41,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
-import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants
-import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer
-import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.listeners.AbstractYouTubePlayerListener
-import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.options.IFramePlayerOptions
-import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.views.YouTubePlayerView
 import com.sonicglass.app.MainViewModel
 import com.sonicglass.app.data.Song
 import com.sonicglass.app.data.Source
@@ -110,40 +110,90 @@ fun ExternalPlayerOverlay(vm: MainViewModel, song: Song) {
                 }
             }
 
+            if (song.source == Source.YOUTUBE && song.youtubeId != null) {
+                val context = LocalContext.current
+                TextButton(onClick = {
+                    context.startActivity(
+                        Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=" + song.youtubeId))
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                }) { Text(Txt.openInYouTube, color = Mint) }
+            }
+
             Spacer(Modifier.height(10.dp))
             Text(Txt.externalNote, color = Muted, fontSize = 11.sp)
         }
     }
 }
 
+/**
+ * YouTube's official IFrame player inside our own WebView. YouTube requires embedded players to
+ * identify the app through the HTTP Referer, which for an Android app is https://<application id>.
+ * A WebView that loads bare HTML sends none, and the player then refuses with errors 152/153, so the
+ * page is loaded with that base URL and the iframe is told to send it.
+ */
+@SuppressLint("SetJavaScriptEnabled")
 @Composable
 private fun YouTubeEmbed(vm: MainViewModel, videoId: String) {
     AndroidView(
         factory = { ctx ->
-            YouTubePlayerView(ctx).apply {
-                enableAutomaticInitialization = false
-                (ctx as? LifecycleOwner)?.lifecycle?.addObserver(this)
-                initialize(
-                    object : AbstractYouTubePlayerListener() {
-                        override fun onReady(youTubePlayer: YouTubePlayer) {
-                            youTubePlayer.loadVideo(videoId, 0f)
-                        }
-
-                        override fun onStateChange(
-                            youTubePlayer: YouTubePlayer,
-                            state: PlayerConstants.PlayerState,
-                        ) {
-                            if (state == PlayerConstants.PlayerState.ENDED) vm.externalNext()
+            val web = WebView(ctx)
+            val origin = "https://" + ctx.packageName
+            web.apply {
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = true
+                settings.mediaPlaybackRequiresUserGesture = false
+                setBackgroundColor(android.graphics.Color.BLACK)
+                webViewClient = WebViewClient()
+                addJavascriptInterface(
+                    object {
+                        @JavascriptInterface
+                        fun ended() {
+                            web.post { vm.externalNext() }
                         }
                     },
-                    IFramePlayerOptions.Builder().controls(1).build(),
+                    "SonicBridge",
                 )
+                // Stop playing when the app is no longer visible.
+                (ctx as? LifecycleOwner)?.lifecycle?.addObserver(object : DefaultLifecycleObserver {
+                    override fun onStop(owner: LifecycleOwner) {
+                        web.onPause()
+                    }
+
+                    override fun onStart(owner: LifecycleOwner) {
+                        web.onResume()
+                    }
+                })
+                loadDataWithBaseURL(origin, youTubeHtml(videoId, origin), "text/html", "utf-8", null)
             }
+            web
         },
         modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(18.dp)),
-        onRelease = { it.release() },
+        onRelease = {
+            it.stopLoading()
+            it.destroy()
+        },
     )
 }
+
+internal fun youTubeHtml(videoId: String, origin: String): String = """
+<!DOCTYPE html><html><head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#p{width:100%;height:100%}</style>
+</head><body><div id="p"></div>
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+function onYouTubeIframeAPIReady(){
+  new YT.Player('p',{
+    width:'100%',height:'100%',videoId:'$videoId',
+    host:'https://www.youtube.com',
+    playerVars:{autoplay:1,controls:1,playsinline:1,rel:0,origin:'$origin',enablejsapi:1},
+    events:{onStateChange:function(e){ if(e.data===0){ SonicBridge.ended(); } }}
+  });
+}
+</script></body></html>
+"""
 
 /** The official embed page of Spotify, Apple Music or SoundCloud, shown in a WebView. */
 @SuppressLint("SetJavaScriptEnabled")

@@ -82,7 +82,6 @@ dependencies {
     implementation("androidx.media3:media3-session:1.5.1")
     implementation("androidx.media3:media3-common:1.5.1")
     // Official YouTube IFrame player wrapper (plays YouTube songs in a visible player).
-    implementation("com.pierfrancescosoffritti.androidyoutubeplayer:core:12.1.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 
     testImplementation("junit:junit:4.13.2")
