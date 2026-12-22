@@ -591,35 +591,22 @@ fun SettingsScreen(vm: MainViewModel) {
             }
         }
 
-        var jamendoId by rememberSaveable { mutableStateOf(vm.jamendoClientId) }
-        var audiusKey by rememberSaveable { mutableStateOf(vm.audiusApiKey) }
+        var youtubeKey by rememberSaveable { mutableStateOf(vm.youtubeApiKey) }
         GlassCard(Modifier.fillMaxWidth()) {
             SectionLabel(Txt.settingsOnlineSection)
-            Text(Txt.jamendoHelp, color = Muted, fontSize = 12.sp)
+            Text(Txt.youtubeKeyHelp, color = Muted, fontSize = 12.sp)
             Spacer(Modifier.height(10.dp))
             OutlinedTextField(
-                value = jamendoId,
-                onValueChange = { jamendoId = it.trim() },
+                value = youtubeKey,
+                onValueChange = { youtubeKey = it.trim() },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                label = { Text(Txt.jamendoLabel) },
-            )
-            Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
-                value = audiusKey,
-                onValueChange = { audiusKey = it.trim() },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                label = { Text(Txt.audiusLabel) },
+                label = { Text(Txt.youtubeKeyLabel) },
             )
             Spacer(Modifier.height(10.dp))
-            PrimaryButton(Txt.save, {
-                vm.saveJamendoClientId(jamendoId)
-                vm.saveAudiusApiKey(audiusKey)
-            })
+            PrimaryButton(Txt.save, { vm.saveYouTubeApiKey(youtubeKey) })
             Spacer(Modifier.height(8.dp))
-            Text(Txt.attributionJamendo, color = Muted, fontSize = 11.sp)
-            Text(Txt.attributionAudius, color = Muted, fontSize = 11.sp)
+            Text(Txt.attributionYouTube, color = Muted, fontSize = 11.sp)
         }
 
         GlassCard(Modifier.fillMaxWidth()) {

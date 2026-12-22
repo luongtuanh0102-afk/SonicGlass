@@ -136,11 +136,8 @@ class LibraryStore(context: Context) {
     fun repeatMode(): Int = prefs.getInt(KEY_REPEAT, Player.REPEAT_MODE_OFF)
     fun saveRepeatMode(v: Int) = prefs.edit().putInt(KEY_REPEAT, v).apply()
 
-    fun jamendoClientId(): String = prefs.getString(KEY_JAMENDO, "") ?: ""
-    fun saveJamendoClientId(v: String) = prefs.edit().putString(KEY_JAMENDO, v.trim()).apply()
-
-    fun audiusApiKey(): String = prefs.getString(KEY_AUDIUS, "") ?: ""
-    fun saveAudiusApiKey(v: String) = prefs.edit().putString(KEY_AUDIUS, v.trim()).apply()
+    fun youtubeApiKey(): String = prefs.getString(KEY_YOUTUBE, "") ?: ""
+    fun saveYouTubeApiKey(v: String) = prefs.edit().putString(KEY_YOUTUBE, v.trim()).apply()
 
     /** True only the first time it is called after install (used to ask for notification permission once). */
     fun consumeNotificationAsk(): Boolean {
@@ -157,8 +154,7 @@ class LibraryStore(context: Context) {
         const val KEY_SORT = "sort"
         const val KEY_SHUFFLE = "shuffle"
         const val KEY_REPEAT = "repeat"
-        const val KEY_JAMENDO = "jamendo_client_id"
-        const val KEY_AUDIUS = "audius_api_key"
+        const val KEY_YOUTUBE = "youtube_api_key"
         const val KEY_ASKED_NOTIF = "asked_notifications"
     }
 }

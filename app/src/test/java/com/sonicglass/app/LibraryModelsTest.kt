@@ -83,7 +83,7 @@ class LibraryModelsTest {
     @Test
     fun localKeyRoundTripsAndRemoteKeysAreRemote() {
         assertEquals(42L, song(42, "x").localId)
-        val remote = song(1, "r").copy(key = "jamendo:9", source = com.sonicglass.app.data.Source.JAMENDO)
+        val remote = song(1, "r").copy(key = "youtube:9", source = com.sonicglass.app.data.Source.YOUTUBE)
         assertTrue(remote.isRemote)
         assertEquals(-1L, remote.localId)
     }

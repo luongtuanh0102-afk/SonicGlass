@@ -19,7 +19,7 @@ class ProviderRegistryTest {
     private fun song(key: String) = Song(
         key = key, title = key, artist = "a", album = "b", albumId = 0L, track = 0,
         durationMs = 1_000L, dateAddedSec = 0L, uriString = "https://x/$key", path = null,
-        source = Source.AUDIUS,
+        source = Source.YOUTUBE,
     )
 
     private class FakeProvider(
@@ -31,7 +31,7 @@ class ProviderRegistryTest {
             ProviderCapabilities(search = true, trending = true, needsCredential = false),
     ) : MusicProvider {
         override val label: String = id
-        override val source: Source = Source.AUDIUS
+        override val source: Source = Source.YOUTUBE
         override fun isConfigured(): Boolean = configured
         override fun trending(genre: com.sonicglass.app.online.Genre, limit: Int): List<Song> = respond()
         override fun search(query: String, limit: Int): List<Song> = respond()

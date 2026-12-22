@@ -90,6 +90,7 @@ fun SonicRoot(vm: MainViewModel) {
 
     BackHandler(enabled = nowPlayingOpen) { nowPlayingOpen = false }
     BackHandler(enabled = !nowPlayingOpen && detail != null) { detail = null }
+    BackHandler(enabled = vm.youtubeSong != null) { vm.closeYouTube() }
 
     GlassBackground {
         Box(Modifier.fillMaxSize()) {
@@ -138,6 +139,8 @@ fun SonicRoot(vm: MainViewModel) {
                     }
                 }
             }
+
+            vm.youtubeSong?.let { song -> YouTubePlayerOverlay(vm, song) }
         }
     }
 

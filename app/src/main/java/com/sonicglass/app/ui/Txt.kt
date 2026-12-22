@@ -90,25 +90,28 @@ object Txt {
     // Online
     const val navDiscover = "Khám phá"
     const val discoverTitle = "Khám phá"
-    const val discoverSubtitle = "Nhạc online hợp pháp từ Jamendo và Audius"
+    const val discoverSubtitle = "Nhạc online từ YouTube"
     const val noNetwork = "Không có kết nối mạng"
     fun netFailed(detail: String) = "Lỗi mạng: $detail"
-    const val jamendoNeedsId =
-        "Jamendo cần Client ID miễn phí. Vào Cài đặt để nhập (có hướng dẫn)."
+    const val youtubeNeedsKey =
+        "Cần khóa YouTube Data API miễn phí để tìm và nghe nhạc online. Vào Cài đặt để nhập (có hướng dẫn)."
     const val playbackError = "Không phát được bài này. Kiểm tra mạng hoặc thử bài khác."
     const val discoverEmpty = "Không có bài nào cho mục này."
     const val onlineResultsTitle = "Trực tuyến"
     const val localResultsTitle = "Trên máy"
     const val searchOnlineHint = "Gõ ít nhất 2 ký tự để tìm cả nhạc online."
     const val settingsOnlineSection = "Nhạc trực tuyến"
-    const val jamendoLabel = "Jamendo Client ID"
-    const val audiusLabel = "Audius API key (không bắt buộc)"
-    const val jamendoHelp =
-        "Đăng ký miễn phí tại devportal.jamendo.com, tạo một ứng dụng và sao chép Client ID vào đây. " +
-            "Audius dùng được ngay không cần khóa; khóa chỉ giúp tăng giới hạn."
+    const val youtubeKeyLabel = "Khóa YouTube Data API v3"
+    const val youtubeKeyHelp =
+        "Tạo khóa miễn phí: vào console.cloud.google.com, tạo dự án, bật YouTube Data API v3 rồi tạo khóa API. " +
+            "Dán khóa vào đây; khóa chỉ lưu trên máy này. Hạn mức miễn phí khoảng 100 lượt tìm kiếm mỗi ngày."
     const val saved = "Đã lưu"
-    const val attributionJamendo = "Nhạc từ Jamendo. Mỗi bài có giấy phép Creative Commons riêng."
-    const val attributionAudius = "Nhạc từ Audius. Hãy ủng hộ nghệ sĩ."
+    const val attributionYouTube =
+        "Nhạc online phát bằng trình phát chính thức của YouTube, theo Điều khoản dịch vụ của YouTube."
+    const val youtubePlayerTitle = "ĐANG PHÁT TỪ YOUTUBE"
+    const val youtubeBackgroundNote =
+        "YouTube chỉ phát khi màn hình bật và trình phát đang hiển thị. Nhạc trên máy vẫn phát nền bình thường."
+    const val youtubeNoQueue = "Bài YouTube không thêm vào hàng đợi được. Hãy chọn bài để phát."
     const val openLicense = "Xem giấy phép"
     const val openSource = "Mở trang bài hát"
     const val sourceOnline = "Trực tuyến"
@@ -159,7 +162,7 @@ object Txt {
     const val notifOpenSettings = "Mở cài đặt thông báo"
     const val settingsAboutSection = "Giới thiệu"
     const val aboutBody =
-        "Sonic Glass phát nhạc có sẵn trên máy bạn và nhạc online hợp pháp từ Jamendo và Audius. " +
+        "Sonic Glass phát nhạc có sẵn trên máy bạn và nhạc online từ YouTube. " +
             "Ứng dụng không có tài khoản, không quảng cáo và không thu thập dữ liệu cá nhân."
     fun version(v: String) = "Phiên bản $v"
     fun scannedCount(n: Int) = "Đã tìm thấy $n bài hát trên máy"

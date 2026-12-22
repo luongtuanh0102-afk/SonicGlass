@@ -7,15 +7,15 @@ import com.sonicglass.app.data.Source
 data class ProviderCapabilities(
     val search: Boolean,
     val trending: Boolean,
-    /** True when the provider cannot work without a credential the user or build must supply. */
+    /** True when the provider cannot work without a credential the user must supply. */
     val needsCredential: Boolean,
 )
 
 /**
- * One music source (Jamendo, Audius, ...). Implementations do blocking network IO,
- * so callers must run them off the main thread; [ProviderRegistry] does that.
+ * One music source. Implementations do blocking network IO, so callers must run them
+ * off the main thread; [ProviderRegistry] does that.
  *
- * Only add a provider whose official API and license terms allow in-app playback.
+ * Only add a provider whose official API and license terms allow the way the app plays it.
  */
 interface MusicProvider {
     /** Stable identifier, also used as the prefix of [Song.key]. */
@@ -32,41 +32,26 @@ interface MusicProvider {
     fun search(query: String, limit: Int): List<Song>
 }
 
-class JamendoProvider(private val clientId: String) : MusicProvider {
+/**
+ * YouTube through the official Data API. Songs from here are played with YouTube's own
+ * embedded player, never by extracting an audio stream.
+ */
+class YouTubeProvider(private val apiKey: String) : MusicProvider {
     override val id = ID
-    override val label = "Jamendo"
-    override val source = Source.JAMENDO
+    override val label = "YouTube"
+    override val source = Source.YOUTUBE
     override val capabilities = ProviderCapabilities(search = true, trending = true, needsCredential = true)
 
-    override fun isConfigured(): Boolean = clientId.isNotBlank()
+    override fun isConfigured(): Boolean = apiKey.isNotBlank()
 
-    override fun trending(genre: Genre, limit: Int): List<Song> =
-        JamendoApi.trending(clientId, genre.jamendoTag, limit)
-
-    override fun search(query: String, limit: Int): List<Song> =
-        JamendoApi.search(clientId, query, limit)
-
-    companion object {
-        const val ID = "jamendo"
+    override fun trending(genre: Genre, limit: Int): List<Song> {
+        val query = genre.query
+        return if (query == null) YouTubeApi.trending(apiKey, limit) else YouTubeApi.search(apiKey, query, limit)
     }
-}
 
-class AudiusProvider(private val apiKey: String) : MusicProvider {
-    override val id = ID
-    override val label = "Audius"
-    override val source = Source.AUDIUS
-    override val capabilities = ProviderCapabilities(search = true, trending = true, needsCredential = false)
-
-    // The API key is optional for Audius, so the provider is always usable.
-    override fun isConfigured(): Boolean = true
-
-    override fun trending(genre: Genre, limit: Int): List<Song> =
-        AudiusApi.trending(apiKey, genre.audiusGenre, limit)
-
-    override fun search(query: String, limit: Int): List<Song> =
-        AudiusApi.search(apiKey, query, limit)
+    override fun search(query: String, limit: Int): List<Song> = YouTubeApi.search(apiKey, query, limit)
 
     companion object {
-        const val ID = "audius"
+        const val ID = "youtube"
     }
 }

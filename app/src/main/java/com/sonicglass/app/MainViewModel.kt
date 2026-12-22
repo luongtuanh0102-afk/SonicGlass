@@ -30,9 +30,8 @@ import com.sonicglass.app.data.Source
 import com.sonicglass.app.lyrics.Lyrics
 import com.sonicglass.app.lyrics.LyricsRepository
 import com.sonicglass.app.online.AggregateResult
-import com.sonicglass.app.online.AudiusProvider
 import com.sonicglass.app.online.GENRES
-import com.sonicglass.app.online.JamendoProvider
+import com.sonicglass.app.online.YouTubeProvider
 import com.sonicglass.app.online.ProviderRegistry
 import com.sonicglass.app.ui.Txt
 import kotlinx.coroutines.Dispatchers
@@ -58,13 +57,6 @@ sealed interface NetState {
     data class Error(val message: String) : NetState
 }
 
-/** [providerId] null = every provider. */
-enum class DiscoverSource(val label: String, val providerId: String?) {
-    ALL("Tất cả", null),
-    JAMENDO("Jamendo", JamendoProvider.ID),
-    AUDIUS("Audius", AudiusProvider.ID),
-}
-
 class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val store = LibraryStore(app)
@@ -83,9 +75,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var toast by mutableStateOf<String?>(null); private set
 
     // ---------------- Online state ----------------
-    var jamendoClientId by mutableStateOf(store.jamendoClientId()); private set
-    var audiusApiKey by mutableStateOf(store.audiusApiKey()); private set
-    var discoverSource by mutableStateOf(DiscoverSource.ALL); private set
+    var youtubeApiKey by mutableStateOf(store.youtubeApiKey()); private set
     var discoverGenre by mutableIntStateOf(0); private set
     var discoverTracks by mutableStateOf<List<Song>>(emptyList()); private set
     var discoverState by mutableStateOf<NetState>(NetState.Idle); private set
@@ -318,26 +308,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // Online: settings, Discover, search
     // =====================================================================
 
-    private fun effectiveJamendoId(): String = jamendoClientId.ifBlank { BuildConfig.JAMENDO_CLIENT_ID }
+    val youtubeConfigured: Boolean get() = youtubeApiKey.isNotBlank()
 
-    val jamendoConfigured: Boolean get() = effectiveJamendoId().isNotBlank()
-
-    fun saveJamendoClientId(value: String) {
-        store.saveJamendoClientId(value)
-        jamendoClientId = value.trim()
+    fun saveYouTubeApiKey(value: String) {
+        store.saveYouTubeApiKey(value)
+        youtubeApiKey = value.trim()
         toast = Txt.saved
-        loadDiscover()
-    }
-
-    fun saveAudiusApiKey(value: String) {
-        store.saveAudiusApiKey(value)
-        audiusApiKey = value.trim()
-        loadDiscover()
-    }
-
-    fun selectDiscoverSource(source: DiscoverSource) {
-        if (source == discoverSource) return
-        discoverSource = source
         loadDiscover()
     }
 
@@ -355,17 +331,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Built per request from the current settings, so providers stay immutable and thread-safe. */
     private fun providerRegistry() = ProviderRegistry(
-        listOf(JamendoProvider(effectiveJamendoId()), AudiusProvider(audiusApiKey))
+        listOf(YouTubeProvider(youtubeApiKey))
     )
 
     /** Turns a registry result into notes for the user and the state of the request. */
     private fun describe(result: AggregateResult): Pair<List<String>, NetState> {
         val notes = ArrayList<String>()
-        result.skipped.forEach { notes.add(if (it.id == JamendoProvider.ID) Txt.jamendoNeedsId else it.label) }
+        result.skipped.forEach { notes.add(Txt.youtubeNeedsKey) }
         result.failures.forEach { notes.add(it.provider.label + ": " + netMessage(it.error)) }
         val state = when {
             result.songs.isNotEmpty() -> NetState.Ready
-            !result.attempted -> NetState.Error(Txt.jamendoNeedsId)
+            !result.attempted -> NetState.Error(Txt.youtubeNeedsKey)
             notes.isNotEmpty() -> NetState.Error(notes.joinToString("\n"))
             else -> NetState.Ready
         }
@@ -376,10 +352,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         discoverJob?.cancel()
         discoverState = NetState.Loading
         val genre = GENRES[discoverGenre]
-        val providerId = discoverSource.providerId
         val registry = providerRegistry()
         discoverJob = viewModelScope.launch {
-            val result = registry.trending(genre, providerId)
+            val result = registry.trending(genre)
             val (notes, state) = describe(result)
             discoverTracks = result.songs
             discoverNotes = notes
@@ -468,8 +443,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         songByKey(item.mediaId)?.let { return it }
         val key = item.mediaId
         val source = when {
-            key.startsWith("jamendo:") -> Source.JAMENDO
-            key.startsWith("audius:") -> Source.AUDIUS
+            key.startsWith("youtube:") -> Source.YOUTUBE
             else -> Source.LOCAL
         }
         val artwork = item.mediaMetadata.artworkUri?.toString()
@@ -512,19 +486,60 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---- YouTube: played by YouTube's own embedded player, never through the audio player ----
+
+    var youtubeSong by mutableStateOf<Song?>(null); private set
+    private var youtubeQueue: List<Song> = emptyList()
+    private var youtubeIndex by mutableIntStateOf(-1)
+
+    val youtubeHasPrevious: Boolean get() = youtubeIndex > 0
+    val youtubeHasNext: Boolean get() = youtubeIndex in 0 until youtubeQueue.lastIndex
+
+    private fun playYouTube(list: List<Song>, index: Int) {
+        val song = list.getOrNull(index) ?: return
+        controller?.pause()
+        youtubeQueue = list
+        youtubeIndex = index
+        youtubeSong = song
+        recordRecent(song)
+    }
+
+    fun youtubeNext() {
+        if (youtubeHasNext) playYouTube(youtubeQueue, youtubeIndex + 1)
+    }
+
+    fun youtubePrevious() {
+        if (youtubeHasPrevious) playYouTube(youtubeQueue, youtubeIndex - 1)
+    }
+
+    fun closeYouTube() {
+        youtubeSong = null
+        youtubeQueue = emptyList()
+        youtubeIndex = -1
+    }
+
     /** Replace the queue with [list] and start playing at [index]. */
     fun playList(list: List<Song>, index: Int, shuffleOn: Boolean? = null) {
+        val target = list.getOrNull(index) ?: return
+        if (target.isExternal) {
+            val external = list.filter { it.isExternal }
+            playYouTube(external, external.indexOfFirst { it.key == target.key }.coerceAtLeast(0))
+            return
+        }
         val c = controller
         if (c == null) {
             toast = Txt.playerNotReady
             return
         }
-        if (list.isEmpty()) return
+        val playable = list.filter { !it.isExternal }
+        if (playable.isEmpty()) return
+        closeYouTube()
         if (shuffleOn != null) {
             c.shuffleModeEnabled = shuffleOn
             store.saveShuffle(shuffleOn)
         }
-        c.setMediaItems(list.map { toMediaItem(it) }, index.coerceIn(0, list.lastIndex), 0L)
+        val start = playable.indexOfFirst { it.key == target.key }.coerceAtLeast(0)
+        c.setMediaItems(playable.map { toMediaItem(it) }, start, 0L)
         c.prepare()
         c.play()
     }
@@ -578,6 +593,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // ---- Queue management ----
 
     fun playNext(song: Song) {
+        if (song.isExternal) {
+            toast = Txt.youtubeNoQueue
+            return
+        }
         val c = controller ?: return
         if (c.mediaItemCount == 0) {
             playList(listOf(song), 0)
@@ -588,6 +607,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun addToQueue(song: Song) {
+        if (song.isExternal) {
+            toast = Txt.youtubeNoQueue
+            return
+        }
         val c = controller ?: return
         if (c.mediaItemCount == 0) {
             playList(listOf(song), 0)
