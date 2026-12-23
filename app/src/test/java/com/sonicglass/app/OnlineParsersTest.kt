@@ -4,7 +4,6 @@ import com.sonicglass.app.data.Source
 import com.sonicglass.app.online.OnlineException
 import com.sonicglass.app.online.OnlineParsers
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -12,77 +11,93 @@ import org.junit.Test
 
 class OnlineParsersTest {
 
-    private val jamendoOk = """
-    {"headers":{"status":"success","code":0,"error_message":""},
-     "results":[
-       {"id":"887209","name":"Bài A","duration":187,"artist_name":"Ca sĩ","album_name":"Album 1",
-        "image":"https://img/a.jpg","audio":"https://stream/a","license_ccurl":"http://creativecommons.org/licenses/by/3.0/",
-        "shareurl":"https://www.jamendo.com/track/887209"},
-       {"id":"2","name":"Single","duration":60,"artist_name":"B","album_name":"","image":"","album_image":"https://img/b.jpg","audio":"https://stream/b"},
-       {"id":"3","name":"Không có audio","duration":10,"artist_name":"C","audio":""}
-     ]}"""
+    private val videosOk = """
+    {"items":[
+      {"id":"abc123XYZ_-","snippet":{"title":"Em Của Ngày Hôm Qua","channelTitle":"Sơn Tùng M-TP Official",
+        "liveBroadcastContent":"none",
+        "thumbnails":{"default":{"url":"https://i.ytimg.com/vi/abc123XYZ_-/default.jpg"},
+                      "high":{"url":"https://i.ytimg.com/vi/abc123XYZ_-/hqdefault.jpg"}}},
+       "contentDetails":{"duration":"PT4M5S"},"status":{"embeddable":true}},
+      {"id":"noembed01","snippet":{"title":"Blocked","channelTitle":"X","liveBroadcastContent":"none"},
+       "contentDetails":{"duration":"PT3M"},"status":{"embeddable":false}},
+      {"id":"live00001","snippet":{"title":"Live","channelTitle":"X","liveBroadcastContent":"live"},
+       "contentDetails":{"duration":"P0D"},"status":{"embeddable":true}},
+      {"id":"","snippet":{"title":"No id"}},
+      {"id":"topic0001","snippet":{"title":"Bài hát","channelTitle":"Hà Anh Tuấn - Topic","liveBroadcastContent":"none"},
+       "contentDetails":{"duration":"PT1H2M3S"},"status":{"embeddable":true}}
+    ]}
+    """.trimIndent()
 
     @Test
-    fun parsesJamendoTracksAndSkipsUnplayable() {
-        val songs = OnlineParsers.parseJamendo(jamendoOk)
-        assertEquals(2, songs.size)
+    fun parsesPlayableVideosAndSkipsBlockedLiveAndBroken() {
+        val songs = OnlineParsers.parseYouTubeVideos(videosOk)
+        assertEquals(listOf("youtube:abc123XYZ_-", "youtube:topic0001"), songs.map { it.key })
         val a = songs[0]
-        assertEquals("jamendo:887209", a.key)
-        assertEquals(Source.JAMENDO, a.source)
-        assertEquals(187_000L, a.durationMs)
-        assertEquals("https://stream/a", a.uriString)
-        assertEquals("https://img/a.jpg", a.artworkUrl)
-        assertEquals("http://creativecommons.org/licenses/by/3.0/", a.licenseUrl)
-        assertEquals("Single", songs[1].album)
-        assertEquals("https://img/b.jpg", songs[1].artworkUrl)
+        assertEquals(Source.YOUTUBE, a.source)
+        assertEquals("Em Của Ngày Hôm Qua", a.title)
+        assertEquals("Sơn Tùng M-TP Official", a.artist)
+        assertEquals(245_000L, a.durationMs)
+        assertEquals("https://i.ytimg.com/vi/abc123XYZ_-/hqdefault.jpg", a.artworkUrl)
+        assertEquals("https://www.youtube.com/watch?v=abc123XYZ_-", a.shareUrl)
+        assertEquals("abc123XYZ_-", a.youtubeId)
         assertTrue(a.isRemote)
+        assertTrue(a.isExternal)
     }
 
     @Test
-    fun jamendoErrorHeaderBecomesException() {
+    fun topicSuffixIsRemovedFromArtistAndLongDurationsParse() {
+        val b = OnlineParsers.parseYouTubeVideos(videosOk)[1]
+        assertEquals("Hà Anh Tuấn", b.artist)
+        assertEquals(3_723_000L, b.durationMs)
+    }
+
+    @Test
+    fun parsesSearchIdsInOrder() {
+        val body = """{"items":[{"id":{"kind":"youtube#video","videoId":"a1"}},
+            {"id":{"kind":"youtube#channel","channelId":"c1"}},{"id":{"videoId":"b2"}}]}"""
+        assertEquals(listOf("a1", "b2"), OnlineParsers.parseYouTubeSearchIds(body))
+    }
+
+    @Test
+    fun apiErrorBodyBecomesException() {
+        val body = """{"error":{"code":403,"message":"quota exceeded"}}"""
         try {
-            OnlineParsers.parseJamendo("""{"headers":{"status":"failed","code":10,"error_message":"Invalid client_id"},"results":[]}""")
-            fail("expected exception")
+            OnlineParsers.parseYouTubeVideos(body)
+            fail("expected OnlineException")
         } catch (e: OnlineException) {
-            assertEquals("Invalid client_id", e.message)
+            assertEquals("quota exceeded", e.message)
+        }
+        try {
+            OnlineParsers.parseYouTubeSearchIds(body)
+            fail("expected OnlineException")
+        } catch (e: OnlineException) {
+            assertEquals("quota exceeded", e.message)
         }
     }
 
-    private val audiusOk = """
-    {"data":[
-      {"id":"D7KyD","title":"Track 1","duration":201,"genre":"Electronic","permalink":"/artist/track-1",
-       "user":{"name":"DJ X"},"artwork":{"150x150":"https://a/150","480x480":"https://a/480"},"is_streamable":true},
-      {"id":"gone","title":"Deleted","duration":10,"is_delete":true,"user":{"name":"Y"}},
-      {"id":"locked","title":"Locked","duration":10,"user":{"name":"Z"},"access":{"stream":false}},
-      {"id":"nostream","title":"No","duration":10,"user":{"name":"Z"},"is_streamable":false}
-    ]}"""
-
     @Test
-    fun parsesAudiusTracksAndSkipsDeletedOrLocked() {
-        val songs = OnlineParsers.parseAudius(audiusOk, apiKey = "")
-        assertEquals(1, songs.size)
-        val s = songs[0]
-        assertEquals("audius:D7KyD", s.key)
-        assertEquals(Source.AUDIUS, s.source)
-        assertEquals("DJ X", s.artist)
-        assertEquals(201_000L, s.durationMs)
-        assertEquals("https://a/480", s.artworkUrl)
-        assertEquals("https://api.audius.co/v1/tracks/D7KyD/stream?app_name=SonicGlass", s.uriString)
-        assertEquals("https://audius.co/artist/track-1", s.shareUrl)
-        assertNull(s.licenseUrl)
+    fun errorMessageReadsGoogleErrorBodies() {
+        assertEquals("API key not valid", OnlineParsers.errorMessage("""{"error":{"message":"API key not valid"}}"""))
+        assertNull(OnlineParsers.errorMessage(null))
+        assertNull(OnlineParsers.errorMessage(""))
+        assertNull(OnlineParsers.errorMessage("<html>nope</html>"))
+        assertNull(OnlineParsers.errorMessage("""{"items":[]}"""))
     }
 
     @Test
-    fun audiusApiKeyIsAddedToStreamUrlWhenProvided() {
-        val s = OnlineParsers.parseAudius(audiusOk, apiKey = "k e y")[0]
-        assertTrue(s.uriString.endsWith("&api_key=k+e+y"))
+    fun emptyResponsesGiveEmptyLists() {
+        assertTrue(OnlineParsers.parseYouTubeVideos("""{"items":[]}""").isEmpty())
+        assertTrue(OnlineParsers.parseYouTubeVideos("{}").isEmpty())
+        assertTrue(OnlineParsers.parseYouTubeSearchIds("{}").isEmpty())
     }
 
     @Test
-    fun emptyOrMissingArraysGiveEmptyLists() {
-        assertTrue(OnlineParsers.parseAudius("""{"data":[]}""", "").isEmpty())
-        assertTrue(OnlineParsers.parseAudius("{}", "").isEmpty())
-        assertTrue(OnlineParsers.parseJamendo("""{"headers":{"status":"success"},"results":[]}""").isEmpty())
-        assertFalse(OnlineParsers.parseJamendo(jamendoOk).isEmpty())
+    fun parsesIsoDurations() {
+        assertEquals(0L, OnlineParsers.parseIsoDuration(null))
+        assertEquals(0L, OnlineParsers.parseIsoDuration("garbage"))
+        assertEquals(45_000L, OnlineParsers.parseIsoDuration("PT45S"))
+        assertEquals(180_000L, OnlineParsers.parseIsoDuration("PT3M"))
+        assertEquals(3_723_000L, OnlineParsers.parseIsoDuration("PT1H2M3S"))
+        assertEquals(90_000_000L, OnlineParsers.parseIsoDuration("P1DT1H"))
     }
 }

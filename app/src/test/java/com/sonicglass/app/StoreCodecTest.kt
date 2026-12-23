@@ -12,7 +12,7 @@ class StoreCodecTest {
 
     @Test
     fun stringsRoundTrip() {
-        val keys = listOf("local:5", "jamendo:9", "audius:Ab1")
+        val keys = listOf("local:5", "youtube:dQw4w9WgXcQ", "youtube:Ab1")
         assertEquals(keys, StoreCodec.decodeStrings(StoreCodec.encodeStrings(keys)))
     }
 
@@ -23,7 +23,7 @@ class StoreCodecTest {
 
     @Test
     fun playlistsRoundTripKeepingUnicodeNamesAndOrder() {
-        val list = listOf(Playlist(1, "Nhạc \"chill\" 🎧", listOf("local:3", "jamendo:1", "audius:x")), Playlist(2, "Rỗng", emptyList()))
+        val list = listOf(Playlist(1, "Nhạc \"chill\" 🎧", listOf("local:3", "youtube:a1", "youtube:x")), Playlist(2, "Rỗng", emptyList()))
         assertEquals(list, StoreCodec.decodePlaylists(StoreCodec.encodePlaylists(list)))
     }
 
@@ -36,9 +36,9 @@ class StoreCodecTest {
     @Test
     fun onlineSongsKeepTheirMetadata() {
         val song = Song(
-            key = "audius:abc", title = "Tên", artist = "Nghệ sĩ", album = "Pop", albumId = 0, track = 0,
+            key = "youtube:abc", title = "Tên", artist = "Nghệ sĩ", album = "Pop", albumId = 0, track = 0,
             durationMs = 123_000, dateAddedSec = 0, uriString = "https://x/stream", path = null,
-            source = Source.AUDIUS, artworkUrl = "https://x/a.jpg", licenseUrl = null, shareUrl = "https://audius.co/a",
+            source = Source.YOUTUBE, artworkUrl = "https://x/a.jpg", licenseUrl = null, shareUrl = "https://www.youtube.com/watch?v=abc",
         )
         assertEquals(listOf(song), StoreCodec.decodeSongs(StoreCodec.encodeSongs(listOf(song))))
     }

@@ -90,6 +90,7 @@ fun SonicRoot(vm: MainViewModel) {
 
     BackHandler(enabled = nowPlayingOpen) { nowPlayingOpen = false }
     BackHandler(enabled = !nowPlayingOpen && detail != null) { detail = null }
+    BackHandler(enabled = vm.externalSong != null) { vm.closeExternal() }
 
     GlassBackground {
         Box(Modifier.fillMaxSize()) {
@@ -138,6 +139,8 @@ fun SonicRoot(vm: MainViewModel) {
                     }
                 }
             }
+
+            vm.externalSong?.let { song -> ExternalPlayerOverlay(vm, song) }
         }
     }
 

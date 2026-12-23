@@ -38,7 +38,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.sonicglass.app.DiscoverSource
 import com.sonicglass.app.MainViewModel
 import com.sonicglass.app.NetState
 import com.sonicglass.app.data.Song
@@ -67,14 +66,6 @@ fun DiscoverScreen(vm: MainViewModel, onPickPlaylist: (Song) -> Unit, onOpenSett
 
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                itemsIndexed(DiscoverSource.entries.toList()) { _, source ->
-                    SonicChip(source.label, vm.discoverSource == source) { vm.selectDiscoverSource(source) }
-                }
-            }
-        }
-
-        item {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 itemsIndexed(GENRES) { index, genre ->
                     SonicChip(genre.label, vm.discoverGenre == index) { vm.selectDiscoverGenre(index) }
                 }
@@ -93,8 +84,8 @@ fun DiscoverScreen(vm: MainViewModel, onPickPlaylist: (Song) -> Unit, onOpenSett
                         icon = Icons.Default.CloudOff,
                         title = Txt.errorOnline,
                         body = state.message,
-                        actionLabel = Txt.retryOnline,
-                        onAction = { vm.loadDiscover() },
+                        actionLabel = if (vm.youtubeConfigured) Txt.retryOnline else Txt.navSettings,
+                        onAction = { if (vm.youtubeConfigured) vm.loadDiscover() else onOpenSettings() },
                     )
                 }
             }
@@ -180,7 +171,7 @@ fun DiscoverScreen(vm: MainViewModel, onPickPlaylist: (Song) -> Unit, onOpenSett
                                 vm.discoverNotes.forEach { note ->
                                     Text(note, color = Muted, fontSize = 12.sp)
                                 }
-                                if (!vm.jamendoConfigured) {
+                                if (!vm.youtubeConfigured) {
                                     OutlinedButton(onClick = onOpenSettings) {
                                         Text(Txt.navSettings, color = Mint)
                                     }

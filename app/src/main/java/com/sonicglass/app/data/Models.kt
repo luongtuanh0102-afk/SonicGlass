@@ -6,15 +6,17 @@ import java.util.Locale
 
 enum class Source(val label: String) {
     LOCAL("Trên máy"),
-    JAMENDO("Jamendo"),
-    AUDIUS("Audius"),
+    YOUTUBE("YouTube"),
+    SPOTIFY("Spotify"),
+    APPLE_MUSIC("Apple Music"),
+    SOUNDCLOUD("SoundCloud"),
 }
 
 fun localKey(mediaStoreId: Long): String = "local:$mediaStoreId"
 
 /**
  * A playable track: either a file on the device (MediaStore) or an online track.
- * [key] is the stable identity ("local:123", "jamendo:456", "audius:abc") used by
+ * [key] is the stable identity ("local:123", "youtube:dQw4w9WgXcQ") used by
  * favorites, recents, playlists and the player queue. Pure data, so it is unit-testable.
  */
 data class Song(
@@ -35,6 +37,9 @@ data class Song(
 ) {
     val uri: Uri get() = Uri.parse(uriString)
     val isRemote: Boolean get() = source != Source.LOCAL
+    /** Played by the service's own official player (YouTube, Spotify, ...), not by the in-app audio player. */
+    val isExternal: Boolean get() = source != Source.LOCAL
+    val youtubeId: String? get() = if (source == Source.YOUTUBE) key.substringAfter(':') else null
     val localId: Long get() = if (source == Source.LOCAL) key.substringAfter(':').toLongOrNull() ?: -1L else -1L
 }
 

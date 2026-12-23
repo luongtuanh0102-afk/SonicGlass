@@ -26,9 +26,6 @@ android {
         targetSdk = 35
         versionCode = appVersionCode
         versionName = appVersionName
-        // Optional build-time default for the free Jamendo Client ID (public identifier, not a secret).
-        val jamendoId = (System.getenv("JAMENDO_CLIENT_ID") ?: "").replace(Regex("[^A-Za-z0-9_-]"), "")
-        buildConfigField("String", "JAMENDO_CLIENT_ID", "\"$jamendoId\"")
     }
 
     signingConfigs {
@@ -84,6 +81,7 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:1.5.1")
     implementation("androidx.media3:media3-session:1.5.1")
     implementation("androidx.media3:media3-common:1.5.1")
+    // Official YouTube IFrame player wrapper (plays YouTube songs in a visible player).
     debugImplementation("androidx.compose.ui:ui-tooling")
 
     testImplementation("junit:junit:4.13.2")
