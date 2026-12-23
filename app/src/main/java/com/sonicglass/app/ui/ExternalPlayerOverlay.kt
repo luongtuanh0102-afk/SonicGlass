@@ -144,6 +144,7 @@ private fun YouTubeEmbed(vm: MainViewModel, videoId: String) {
                 settings.domStorageEnabled = true
                 settings.mediaPlaybackRequiresUserGesture = false
                 setBackgroundColor(android.graphics.Color.BLACK)
+                setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
                 webViewClient = WebViewClient()
                 addJavascriptInterface(
                     object {
@@ -168,7 +169,8 @@ private fun YouTubeEmbed(vm: MainViewModel, videoId: String) {
             }
             web
         },
-        modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(18.dp)),
+        // No clip() here: clipping a WebView that renders video leaves the picture black while the audio plays.
+        modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
         onRelease = {
             it.stopLoading()
             it.destroy()
